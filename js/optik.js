@@ -13,7 +13,7 @@ const DEPTH = `uniform sampler2D tD;uniform mat4 iP,cW;uniform float cY;
 export function makeOptik(ren, cam, sky, touch) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; flat.add(quad);
   const half = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-  let main = null, ao, mips = [], rays, level = 0, w = 0, h = 0; const S = new THREE.Vector2();
+  let main = null, ao, spi, mips = [], rays, level = 0, w = 0, h = 0; const S = new THREE.Vector2();
   const mAO = pass(DEPTH + `uniform vec2 px;uniform mat4 P;
     float hs(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
     void main(){vec3 p=pos(u);float z=-p.z;if(z>120.){gl_FragColor=vec4(1.,z,0.,1.);return;}
@@ -26,9 +26,22 @@ export function makeOptik(ren, cam, sky, touch) {
   const mDown = pass('uniform sampler2D t;uniform vec2 px;void main(){vec3 c=texture2D(t,u).rgb*.25;for(int i=0;i<4;i++){vec2 o=vec2(float(i-(i/2)*2)-.5,float(i/2)-.5)*2.;c+=texture2D(t,u+o*px).rgb*.125+texture2D(t,u+o.yx*px*vec2(1.,-1.)*.5).rgb*.0625;}gl_FragColor=vec4(c,1.);}', { t: null, px: S.clone() });
   const mUp = pass('uniform sampler2D t;uniform vec2 px;uniform float k;void main(){vec3 c=texture2D(t,u).rgb*4.;c+=(texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+texture2D(t,u+vec2(0.,px.y)).rgb+texture2D(t,u-vec2(0.,px.y)).rgb)*2.;c+=texture2D(t,u+px).rgb+texture2D(t,u-px).rgb+texture2D(t,u+px*vec2(1.,-1.)).rgb+texture2D(t,u-px*vec2(1.,-1.)).rgb;gl_FragColor=vec4(c/16.*k,1.);}', { t: null, px: S.clone(), k: 1 }, { blending: THREE.AdditiveBlending, transparent: true });
   const mRay = pass(DEPTH + 'uniform sampler2D t;uniform vec2 s;uniform float k;void main(){vec2 d=(s-u)/22.*.72,c=u+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));float f=1.,o=0.;for(int i=0;i<22;i++){vec2 q=clamp(c,0.,1.);float sk=step(1.,texture2D(tD,q).x)*step(0.,(cW*vec4(ray(q),0.)).y);float g=1.-smoothstep(.0,.62,distance(q,s)*1.15);o+=sk*g*g*f;f*=.95;c+=d;}gl_FragColor=vec4(vec3(o/22.*k),1.);}', { t: null, tD: null, iP: new THREE.Matrix4(), cW: new THREE.Matrix4(), cY: 2, s: S.clone(), k: 0 });
-  const mOut = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false, defines: { AO: 1 }, uniforms: Object.fromEntries(Object.entries({ t: null, tA: null, tB: null, tR: null, ap: S.clone(), bl: .5, sc: new THREE.Color(), n: 0, time: 0, hurt: 0, wet: 0 }).map(([k, v]) => [k, { value: v }])),
-    fragmentShader: HEAD + `uniform sampler2D t,tA,tB,tR;uniform vec2 ap;uniform float bl,n,time,hurt,wet;uniform vec3 sc;
+  // Spiegelungen auf Wasser und nassem Boden: Strahl im Bildraum gegen die Tiefe verfolgen. Stärke steht im Alphakanal.
+  const mSpi = pass(DEPTH + `uniform sampler2D t;uniform mat4 P;uniform vec2 cp;uniform float ti;
+    float hs(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+    void main(){gl_FragColor=vec4(0.);float m=1.-texture2D(t,u).a;if(m<.03||texture2D(tD,u).x<1.)return;vec3 r0=ray(u);r0/=-r0.z;if((cW*vec4(r0,0.)).y>-.004)return;
+      vec3 p=pos(u),v=normalize(p),up=normalize(vec3(cW[0][1],cW[1][1],cW[2][1]));vec2 w=(cW*vec4(p,0.)).xz+cp;float far=smoothstep(140.,30.,-p.z),wa=step(.9,m);
+      vec2 g=vec2(ns(w*vec2(1.7,2.3)+ti*.55)-.5,ns(w*vec2(2.2,1.6)-ti*.45)-.5)*mix(.016,.055,wa)*(.35+.65*far);vec3 n=normalize(up+(vec4(g.x,0.,g.y,0.)*cW).xyz),r=reflect(v,n);if(dot(r,up)<.01)r=normalize(r+up*.02);
+      float s=.12+.35*hs(gl_FragCoord.xy+fract(ti)*7.),st=s;vec3 hit=vec3(0.);float a=0.,l=0.;
+      for(int i=0;i<N;i++){vec3 q=p+r*s;vec4 c=P*vec4(q,1.);if(c.w<=.05)break;vec2 k=c.xy/c.w*.5+.5;if(k.x<0.||k.x>1.||k.y<0.||k.y>1.)break;float d=texture2D(tD,k).x;if(d<1.){vec4 z=iP*vec4(k*2.-1.,d*2.-1.,1.);float dz=z.z/z.w-q.z;if(dz>0.&&dz<st*1.6+.5){float lo=l,hi=s;for(int j=0;j<4;j++){float md=(lo+hi)*.5;vec3 e=p+r*md;vec4 f=P*vec4(e,1.);k=f.xy/f.w*.5+.5;vec4 y=iP*vec4(k*2.-1.,texture2D(tD,k).x*2.-1.,1.);if(y.z/y.w>e.z)hi=md;else lo=md;}
+          hit=min(texture2D(t,k).rgb,vec3(9.));vec2 b=smoothstep(vec2(0.),vec2(.09),k)*smoothstep(vec2(1.),vec2(.9),k);a=b.x*b.y;break;}}l=s;st=s*.19+.05;s+=st;}
+      float fr=pow(1.-max(0.,dot(-v,up)),mix(1.6,2.4,wa));a*=m*mix(.42+.58*fr,.30+.70*fr,wa);gl_FragColor=vec4(hit,a);}`, { t: null, tD: null, iP: new THREE.Matrix4(), cW: new THREE.Matrix4(), P: new THREE.Matrix4(), cY: 2, cp: S.clone(), ti: 0 }, { defines: { N: touch ? 20 : 34 } });
+  const mOut = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false, defines: { AO: 1, SP: 1 }, uniforms: Object.fromEntries(Object.entries({ t: null, tA: null, tB: null, tR: null, ap: S.clone(), bl: .5, sc: new THREE.Color(), n: 0, time: 0, hurt: 0, wet: 0, tS: null, look: 0 }).map(([k, v]) => [k, { value: v }])),
+    fragmentShader: HEAD + `uniform sampler2D t,tA,tB,tR;uniform vec2 ap;uniform sampler2D tS;uniform float bl,n,time,hurt,wet,look;uniform vec3 sc;
     void main(){vec3 c=texture2D(t,u).rgb;
+      #if SP==1
+      {vec4 s=texture2D(tS,u)*2.;s+=texture2D(tS,u+vec2(0.,ap.y*1.2))+texture2D(tS,u-vec2(0.,ap.y*1.2))+texture2D(tS,u+vec2(ap.x*.8,0.))+texture2D(tS,u-vec2(ap.x*.8,0.));s/=6.;c=mix(c,s.rgb,clamp(s.a,0.,1.));}
+      #endif
       #if AO==1
       vec4 m=texture2D(tA,u);float a=0.,w=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec4 s=texture2D(tA,u+vec2(float(i),float(j))*ap*1.35);float k=exp(-abs(s.y-m.y)*(9./(1.+m.y*.35)));a+=s.x*k;w+=k;}
       a/=w;float lum=dot(c,vec3(.3,.5,.2));c*=mix(a*a,1.,smoothstep(1.2,3.,lum)*.6);c+=c*vec3(.05,.03,-.02)*(1.-a);
@@ -39,15 +52,16 @@ export function makeOptik(ren, cam, sky, touch) {
       #include <tonemapping_fragment>
       float l=dot(gl_FragColor.rgb,vec3(.3,.55,.15));gl_FragColor.rgb=mix(vec3(l),gl_FragColor.rgb,1.04-.06*wet);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*mix(vec3(.93,.99,1.09),vec3(1.05,1.005,.94),smoothstep(.03,.55,l)),.75);
+      if(look>.5){float y=dot(gl_FragColor.rgb,vec3(.3,.59,.11));vec3 o=gl_FragColor.rgb;if(look<1.5)o=o*vec3(1.10,1.01,.84)+vec3(.012,.004,0.);else if(look<2.5)o=mix(vec3(y),o,.82)*vec3(.88,1.,1.16);else if(look<3.5)o=vec3(smoothstep(-.02,.82,y)*.95);else if(look<4.5)o=mix(vec3(y),o,.72)*vec3(1.06,.99,.88)*.9+vec3(.034,.026,.03);else o=mix(vec3(y),o,1.35)*mix(vec3(.72,.92,1.32),vec3(1.28,.88,1.06),smoothstep(.02,.5,y));gl_FragColor.rgb=max(o,0.);}
       gl_FragColor.r+=hurt*dot(q,q)*.9;
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;}` });
   const draw = (m, t) => { quad.material = m; ren.setRenderTarget(t); ren.render(flat, oc); };
-  function free() { main?.dispose(); main?.depthTexture?.dispose(); ao?.dispose(); rays?.dispose(); mips.forEach(m => m.dispose()); main = null; mips = []; }
+  function free() { main?.dispose(); main?.depthTexture?.dispose(); ao?.dispose(); spi?.dispose(); rays?.dispose(); mips.forEach(m => m.dispose()); main = null; mips = []; }
   function size() {
     ren.getDrawingBufferSize(S); if (main && S.x === w && S.y === h) return; free(); w = S.x; h = S.y;
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: touch ? 2 : 4, depthTexture: dt, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    ao = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { ...half, minFilter: THREE.NearestFilter, magFilter: THREE.LinearFilter }); rays = new THREE.WebGLRenderTarget(w >> 2, h >> 2, half);
+    ao = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { ...half, minFilter: THREE.NearestFilter, magFilter: THREE.LinearFilter }); rays = new THREE.WebGLRenderTarget(w >> 2, h >> 2, half); spi = new THREE.WebGLRenderTarget(w >> 1, h >> 1, half);
     for (let i = 1, a = w, b = h; i < (touch ? 6 : 7); i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); mips.push(new THREE.WebGLRenderTarget(a, b, half)); }
   }
   // Spiegelbild für Lack und Scheiben: Himmel, Boden, grobe Häuserzeile
@@ -61,14 +75,15 @@ export function makeOptik(ren, cam, sky, touch) {
       if (!level) { ren.setRenderTarget(null); go(); return; }
       size(); ren.setRenderTarget(main); go(); const D = main.depthTexture, au = ren.shadowMap.autoUpdate, nu = ren.shadowMap.needsUpdate; ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = false;
       const A = level > 1; mOut.defines.AO !== +A && (mOut.defines.AO = +A, mOut.needsUpdate = true);
-      const cY = Math.max(.3, cam.position.y); for (const m of [mAO, mRay]) { m.uniforms.tD.value = D; m.uniforms.iP.value.copy(cam.projectionMatrixInverse); m.uniforms.cW.value.copy(cam.matrixWorld).setPosition(0, 0, 0); m.uniforms.cY.value = cY; }
+      const cY = Math.max(.3, cam.position.y); const R = A && o.spiegel; mOut.defines.SP !== +!!R && (mOut.defines.SP = +!!R, mOut.needsUpdate = true); for (const m of [mAO, mRay, mSpi]) { m.uniforms.tD.value = D; m.uniforms.iP.value.copy(cam.projectionMatrixInverse); m.uniforms.cW.value.copy(cam.matrixWorld).setPosition(0, 0, 0); m.uniforms.cY.value = cY; }
       if (A) { mAO.uniforms.P.value.copy(cam.projectionMatrix); mAO.uniforms.px.value.set(1 / w, 1 / h); draw(mAO, ao); }
+      if (R) { mSpi.uniforms.t.value = main.texture; mSpi.uniforms.P.value.copy(cam.projectionMatrix); mSpi.uniforms.cp.value.set(cam.position.x, cam.position.z); mSpi.uniforms.ti.value = o.t % 600; draw(mSpi, spi); }
       mBright.uniforms.t.value = main.texture; mBright.uniforms.px.value.set(1 / w, 1 / h); draw(mBright, mips[0]);
       for (let i = 1; i < mips.length; i++) { mDown.uniforms.t.value = mips[i - 1].texture; mDown.uniforms.px.value.set(1 / mips[i - 1].width, 1 / mips[i - 1].height); draw(mDown, mips[i]); }
       const ac = ren.autoClear; ren.autoClear = false; for (let i = mips.length - 1; i > 0; i--) { mUp.uniforms.t.value = mips[i].texture; mUp.uniforms.px.value.set(1 / mips[i].width, 1 / mips[i].height); mUp.uniforms.k.value = .72; draw(mUp, mips[i - 1]); } ren.autoClear = ac;
       sp.copy(o.sun).multiplyScalar(500).add(cam.position).project(cam); const front = sp.z < 1 && Math.abs(sp.x) < 1.7 && Math.abs(sp.y) < 1.7, k = front && o.night < .9 ? (1 - o.night) * (1 - o.cloud) * Math.max(0, 1 - Math.max(Math.abs(sp.x), Math.abs(sp.y), .8) * 1.1 + .88) : 0;
       mRay.uniforms.s.value.set(sp.x * .5 + .5, sp.y * .5 + .5); mRay.uniforms.k.value = Math.min(1, k); draw(mRay, rays);
-      const q = mOut.uniforms; q.t.value = main.texture; q.tA.value = ao.texture; q.tB.value = mips[0].texture; q.tR.value = rays.texture; q.ap.value.set(2 / w, 2 / h); q.bl.value = .26 + o.night * .34; q.sc.value.copy(o.color).multiplyScalar(.62); q.n.value = o.night; q.time.value = o.t % 10 * 60 | 0; q.hurt.value = o.hurt || 0; q.wet.value = o.wet || 0; draw(mOut, null);
+      const q = mOut.uniforms; q.t.value = main.texture; q.tA.value = ao.texture; q.tB.value = mips[0].texture; q.tR.value = rays.texture; q.ap.value.set(2 / w, 2 / h); q.bl.value = .26 + o.night * .34; q.sc.value.copy(o.color).multiplyScalar(.62); q.n.value = o.night; q.time.value = o.t % 10 * 60 | 0; q.hurt.value = o.hurt || 0; q.wet.value = o.wet || 0; q.look.value = o.look || 0; q.tS.value = spi.texture; draw(mOut, null);
       ren.shadowMap.autoUpdate = au; ren.shadowMap.needsUpdate = nu;
     }
   };

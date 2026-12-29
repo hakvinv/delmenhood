@@ -68,12 +68,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}[hidden]{display:
   <div id="dashboard" hidden><div id="cluster"><b id="digit"></b><small>km/h</small></div><div id="wheel"></div></div>
   <button id="nowPlaying" hidden aria-label="Sender wechseln"><span></span><b></b></button>
   <div id="navi" hidden><b></b><span></span><small></small></div>
-  <div id="driveBtns" hidden><button id="cab">Fahrerblick</button><button id="lim">LIM</button></div>
+  <div id="driveBtns" hidden><button id="cab">Fahrerblick</button><button id="lim">LIM</button><button id="autoB" aria-pressed="false">Autopilot</button></div>
   <div id="driveInfo" hidden><span id="limit" hidden></span><small id="elevation"></small><span id="gear"></span><b id="rpm"></b></div>
   <canvas id="mini" width="264" height="264" role="button" aria-label="Karte öffnen"></canvas>
   <div id="menu">
     <button id="mMap" aria-label="Karte"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/></svg></button>
     <button id="mRad" aria-label="Radio wechseln"><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9l9-5M8 15h.01M13 13h4M13 16h4"/></svg></button>
+    <button id="mRuh" aria-label="Entspannen"><svg viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c0 10-5 15-13 14M5 21c1-5 4-8 9-10"/></svg></button>
     <button id="mPau" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   </div>
   <div id="tr"><div id="cash">0 €</div><div id="heat"><i></i><i></i><i></i><i></i><i></i></div><div id="hp"><b></b></div><div id="arm"><b id="ar"></b></div><div id="sub"></div></div>
@@ -98,11 +99,23 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}[hidden]{display:
 #pause{position:fixed;inset:0;background:#101318ee;overflow:auto;padding:28px 18px}#pause>div{max-width:620px;margin:auto}#pause h2{font-size:38px;line-height:1.05;margin-bottom:14px}#pause dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 18px;margin:18px 0;font-weight:500}#pause dt{font-weight:700;color:var(--sign)}#pause p{font-weight:500;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:10px}.row button{background:#2b313b;padding:10px 18px;border-radius:8px;min-height:46px}.row .big{background:var(--paper)}
 .touch #pause dl{display:none}#pause h3{font-size:24px;margin-top:22px}#pname{font:inherit;background:#0b0d11;color:inherit;border:2px solid #5a6270;border-radius:8px;padding:8px 12px;min-height:46px;flex:1 1 160px;-webkit-user-select:text;user-select:text}#plist div{display:flex;gap:10px;align-items:center;margin-top:8px}#plist span{flex:1}#plist button{background:#2b313b;border-radius:8px;padding:8px 14px;min-height:44px}#map{position:fixed;inset:0;background:#1a1d22}#map canvas{width:100%;height:100%;cursor:grab}#mapbar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;background:#101318e0;display:flex;gap:14px;align-items:center;justify-content:space-between;font-weight:500;font-size:16px}#mapbar button{background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 20px;min-height:44px;font-weight:700}
 </style>
+<div id="fenster" hidden></div><div id="blende"></div>
+<section id="ruheP" hidden aria-label="Entspannen"><div>
+  <h2>Entspannen</h2><p>Im Feierabend gibt es keine Polizei, keine Gegner und keine Uhr. Nur dich und Delmenhorst.</p>
+  <button class="big" id="rAn">Feierabend einschalten</button>
+  <h3>Was machen wir?</h3><div class="row" id="rTun"></div>
+  <h3>Stimmung</h3><div class="row" id="rSzene"></div>
+  <div class="row unten"><button id="rSchlaf">Einschlafhilfe</button><button id="rZu">Schließen</button></div>
+</div></section>
+<div id="atem" hidden><i></i><span>einatmen</span></div>
+<div id="foto" hidden><label>Abstand<input type="range" id="fNah" min="1.6" max="26" step=".1"></label><label>Höhe<input type="range" id="fHoch" min=".3" max="9" step=".1"></label><label>Zoom<input type="range" id="fZoom" min="16" max="80" step="1"></label><button id="fLook">Stil: Natur</button><button id="fKlick" class="big">Foto</button><button id="fEnde">Fertig</button></div>
+<div id="gutenacht" hidden role="button" tabindex="0"><b>Gute Nacht.</b><span>Tippen, wenn du wieder da bist.</span></div>
 <main id="start">
   <div class="sign"><h1>Delmenhood</h1><p>Delmenhorst · Niedersachsen</p></div>
   <div id="bar"><b></b></div>
   <div class="launch"><button id="play" disabled>Stadt wird geladen</button>
-    <button id="drive" hidden>Freie Fahrt</button></div>
+    <button id="drive" hidden>Freie Fahrt</button>
+    <button id="feier" hidden>Feierabend</button></div>
   <p>Alles, was hier passiert, ist erfunden. Karten- und Geländedaten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (ODbL), © GeoBasis-DE/<a href="https://www.lgln.niedersachsen.de">LGLN</a> 2026 (<a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>), bearbeitet</p>
 </main>
 <section id="pause" hidden><div>
@@ -118,6 +131,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}[hidden]{display:
   <dl><dt>C / L</dt><dd>Fahrerblick / Tempobegrenzer mit festem Sollwert</dd><dt>W A S D / Pfeile</dt><dd>Laufen und fahren</dd><dt>E</dt><dd>Ein- und aussteigen</dd><dt>Leertaste</dt><dd>Handbremse, zu Fuß springen</dd><dt>Umschalt</dt><dd>Rennen</dd><dt>Maus ziehen</dt><dd>Umschauen</dd><dt>Q, linke Maustaste</dt><dd>Waffe ziehen, schießen</dd><dt>M, R, H, P</dt><dd>Karte, Radio, Hupe, Pause</dd></dl>
   <p>Fahrerblick schaltet die Kamera um. LIM hält den beim Einschalten gesetzten Höchstwert. Ohne eingetragenes Limit gilt dein gerundetes Tempo. Zum Rückwärtsfahren die Bremse im Stand kurz halten.</p>
   <p>Die grüne Lichtsäule in der Graft startet die Story in neun Kapiteln, gelbe Lichtsäulen starten Aufträge. Bier gibt es am Kiosk auf dem Markt, Klamotten und Schutzwesten an der Kleiderkiste in der Bahnhofstraße. Dein roter Delme GT steht beim Start neben dir, „Auto rufen“ holt ihn jederzeit her. Fahrräder stehen unabgeschlossen in der Stadt. Auf Schulgelände bleibt die Waffe stecken. In der Lackbude (blau auf der Karte) wirst du die Polizei los. In der Stadt sind 20 Wollknäuel versteckt.</p>
+  <p>Das Blatt-Symbol öffnet den Feierabend: auf echten Parkbänken sitzen, angeln, rudern, Zug fahren, den Autopiloten fahren lassen, fotografieren. Ladennamen und Sprüche sind Satire. Die Standorte stammen aus OpenStreetMap, mit den echten Geschäften haben sie nichts zu tun.</p>
   <h3>Erfolge: <span id="achn"></span></h3>
   <div id="ach"></div>
   <h3>Eigene Orte</h3>

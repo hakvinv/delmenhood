@@ -9,13 +9,15 @@ import { makeCar, makeFigure, animFigure, SPECS, COLORS } from './models.js';
 import * as snd from './audio.js';
 import { makeStory } from './story.js';
 import { makeExtra } from './extra.js';
-let story = null, extra = null;
+import { makeRuhe } from './ruhe.js';
+import { makeLeben } from './leben.js';
+let story = null, extra = null, ruhe = null, leben = null;
 
 const $ = s => document.querySelector(s), R = Math.random, hyp = Math.hypot;
 const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.classList.add('touch');
 let store = {}; try { store = JSON.parse(localStorage.getItem('delmenhood') || '{}'); } catch { }
 Object.assign(store, window.claude?.hot?.data || {});
-const save = () => { store.cash = G.cash; store.wool = [...G.wool]; store.done = G.done; store.q = G.q; store.save?.(); try { localStorage.setItem('delmenhood', JSON.stringify(store)); } catch { } };
+const save = () => { store.cash = G.cash; store.wool = [...G.wool]; store.done = G.done; store.q = G.q0 ?? G.q; store.save?.(); try { localStorage.setItem('delmenhood', JSON.stringify(store)); } catch { } };
 const G = { cash: store.cash || 0, wool: new Set(store.wool || []), done: store.done || 0, q: store.q ?? (touch ? 1 : 2), hp: 100, heat: 0, cool: 0, bust: 0, hour: 19.1, state: 'menu', t: 0, muted: false };
 
 // ---------- Bühne
@@ -49,7 +51,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 14), new THREE.Sha
       vec3 q=floor(v*420.);c+=step(.9992,h(q))*smoothstep(.6,1.,n)*.6*step(.05,v.y);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
 let stimmung = null; const optik = makeOptik(ren, cam, sky, touch); let hurtF = 0; sky.renderOrder = -30; sky.frustumCulled = false; scene.add(sky);
 const K = [ // Stunde, Himmel oben, Horizont, Sonne, Stärke, Umgebung, Nacht
-  [0, '#0a1228', '#28304a', '#8fa8e0', .5, .62, 1], [5, '#141f40', '#4a4560', '#8fa8e0', .5, .65, 1], [6.5, '#4a6a9c', '#f0b48a', '#ffb070', 1.7, .9, .4], [9, '#337ac5', '#c8dcea', '#fff0d8', 2.7, 1.3, 0], [16.5, '#337ac5', '#d2dde2', '#ffeccc', 2.8, 1.3, 0], [19, '#4b6397', '#ffb27a', '#ff9d58', 2.5, 1, .25], [20.5, '#28335f', '#c9705c', '#ff8a5a', 1, .8, .8], [22, '#0d1630', '#30344e', '#8fa8e0', .5, .62, 1], [24, '#0a1228', '#28304a', '#8fa8e0', .5, .62, 1]].map(k => k.map((v, i) => i > 0 && i < 4 ? new THREE.Color(v) : v));
+  [0, '#0a1228', '#28304a', '#8fa8e0', .5, .62, 1], [5, '#141f40', '#4a4560', '#8fa8e0', .5, .65, 1], [6.5, '#4a6a9c', '#f0b48a', '#ffb070', 1.7, .9, .4], [9, '#337ac5', '#c8dcea', '#fff0d8', 2.7, 1.3, 0], [16.5, '#337ac5', '#d2dde2', '#ffeccc', 2.8, 1.3, 0], [19, '#4b6397', '#ffb27a', '#ff9d58', 2.6, 1.28, .25], [20.5, '#28335f', '#c9705c', '#ff8a5a', 1, .8, .8], [22, '#0d1630', '#30344e', '#8fa8e0', .5, .62, 1], [24, '#0a1228', '#28304a', '#8fa8e0', .5, .62, 1]].map(k => k.map((v, i) => i > 0 && i < 4 ? new THREE.Color(v) : v));
 const c1 = new THREE.Color(), sunV = new THREE.Vector3(); let W, night = 0, far = 700;
 function daylight() {
   const h = G.hour % 24; let i = 0; while (h > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = (h - a[0]) / (b[0] - a[0]), u = sky.material.uniforms, L = n => a[n] + (b[n] - a[n]) * t;
@@ -57,9 +59,12 @@ function daylight() {
   const day = h > 5.6 && h < 21.2, p = day ? (h - 5.6) / 15.6 : ((h + 24 - 21.2) % 24) / 8.4; sunV.set(-Math.cos(p * Math.PI) * -1, Math.max(.16, Math.sin(p * Math.PI) * .95), .45).normalize(); sunV.x *= -1; u.s.value.copy(sunV); u.g.value.copy(sun.color).multiplyScalar(day ? 1 : .25);
   hemi.color.copy(u.a.value).lerp(c1.set('#ffffff'), .5); hemi.groundColor.copy(u.b.value).lerp(c1.set('#8f98a8'), .6).multiplyScalar(.75); scene.fog.color.copy(u.b.value); scene.fog.far = far; scene.fog.near = far * .075;
   extra?.light(night);
-  if (W) { W.night.value = night; W.glowMat.opacity = night * .62; W.lampMat.color.set(night > .3 ? 0xffd9a0 : 0x8a8a85); for (const g of W.glows) g.visible = g.visible && night > .05; }
+  if (W) { W.laeden.night(night); W.night.value = night; W.glowMat.opacity = night * .62; W.lampMat.color.set(night > .3 ? 0xffd9a0 : 0x8a8a85); for (const g of W.glows) g.visible = g.visible && night > .05; }
 }
-function quality() { const q = G.q; ren.setPixelRatio(Math.min(devicePixelRatio, (touch ? [1, 1.25, 1.75] : [1, 1.5, 2])[q])); sun.castShadow = q > 0; far = (touch ? [285, 430, 650] : [380, 560, 850])[q]; const s = q > 1 ? 2048 : 1024, d = q > 1 ? 75 : 48; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(s, s); Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 10, far: 420 }); sun.shadow.camera.updateProjectionMatrix(); optik.level = touch ? [0, 1, 2][q] : [1, 2, 2][q]; $('#pQ').textContent = 'Grafik: ' + ['sparsam', 'mittel', 'schön'][q]; resize(); }
+// Auflösung passt sich an, bevor eine ganze Grafikstufe wegfällt: rs = Anteil der vollen Schärfe
+let rs = 1, rAvg = .0167, rT = 0, rUp = 0, rTry = 0; const schaerfe = () => ren.setPixelRatio(Math.max(.75, Math.min(devicePixelRatio, (touch ? [1, 1.25, 1.75] : [1, 1.5, 2])[G.q]) * (G.q0 === undefined ? rs : 1)));
+function takt(raw) { rAvg += (raw - rAvg) * .06; rT += raw; if (rT < 1.1) return; if (rAvg > .0225 && rs > .56) { if (rUp) rTry++; rUp = 0; rs = Math.max(.55, rs * Math.max(.8, Math.sqrt(.018 / rAvg))); } else if (rAvg < .0179 && rs < 1 && rTry < 2 && rT > 10) { rUp = 1; rs = Math.min(1, rs * 1.14); } else return; rT = 0; schaerfe(); resize(); }
+function quality() { const q = G.q; schaerfe(); sun.castShadow = q > 0; far = (touch ? [285, 430, 650] : [380, 560, 850])[q]; const s = q > 1 ? 2048 : 1024, d = q > 1 ? 75 : 48; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(s, s); Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 10, far: 420 }); sun.shadow.camera.updateProjectionMatrix(); optik.level = touch ? [0, 1, 2][q] : [1, 2, 2][q]; if (W) W.spiegel.value = optik.level > 1 ? 1 : 0; $('#pQ').textContent = 'Grafik: ' + ['sparsam', 'mittel', 'schön'][q]; resize(); }
 function resize() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 74 : 60; cam.updateProjectionMatrix(); const c = $('#map canvas'); c.width = w * Math.min(2, devicePixelRatio); c.height = h * Math.min(2, devicePixelRatio); }
 addEventListener('resize', resize);
 
@@ -219,7 +224,7 @@ function stepPeds(dt) {
 }
 
 // ---------- Fahndung
-let lastCrime = {}; function crime(n, why, cd = 4) { if (story?.S.foes.some(f => f.hp > 0)) return; if ((lastCrime[why] || -99) > G.t - cd || G.state !== 'play') return; lastCrime[why] = G.t; G.heat = Math.min(5, G.heat + n); G.cool = 0; G.top = Math.max(G.top || 0, G.heat); tip(why + '. Die Polizei sucht dich.', 3); }
+let lastCrime = {}; function crime(n, why, cd = 4) { if (G.ruhe || story?.S.foes.some(f => f.hp > 0)) return; if ((lastCrime[why] || -99) > G.t - cd || G.state !== 'play') return; lastCrime[why] = G.t; G.heat = Math.min(5, G.heat + n); G.cool = 0; G.top = Math.max(G.top || 0, G.heat); tip(why + '. Die Polizei sucht dich.', 3); }
 let copT = 0; function police(dt) {
   const cops = cars.filter(c => c.driver === 'cop'); let near = 1e9; for (const c of cops) if (c.hp > 0) near = Math.min(near, hyp(c.x - me.x, c.z - me.z)); snd.siren(G.heat ? near : 1e9);
   if (!G.heat) { G.bust = 0; for (const c of cops) { c.driver = 'ai'; const i = W.nearest(c.x, c.z), e = W.adj[i].find(e => e.c <= 3); if (e) c.fo = { path: [i, e.to], i: 0 }; else c.gone = 1; } return; }
@@ -233,7 +238,7 @@ let copT = 0; function police(dt) {
     c.stuck = v < 1 && want > 2 ? c.stuck + dt : 0; if (c.stuck > 1.1) { c.back = 1.1; c.bs = R() < .5 ? 1 : -1; c.stuck = 0; } if (d > 380) c.gone = 1;
   }
 }
-function harm(n) { if (me.safe > 0) return; snd.ouch(); if (G.armor > 0) { const a = Math.min(G.armor, n * .75); G.armor -= a; n -= a; } G.hp -= n; G.hurtT = G.t; if (G.hp <= 0) out('ZERLEGT'); }
+function harm(n) { if (me.safe > 0 || G.ruhe) return; snd.ouch(); if (G.armor > 0) { const a = Math.min(G.armor, n * .75); G.armor -= a; n -= a; } G.hp -= n; G.hurtT = G.t; if (G.hp <= 0) out('ZERLEGT'); }
 function out(k) { if (G.state !== 'play') return; G.state = 'out'; const fee = k === 'ERWISCHT' ? Math.min(G.cash, Math.max(30, G.cash * .1)) : Math.min(G.cash, 50); snd.jingle(false); snd.siren(1e9); msg(k, (k === 'ERWISCHT' ? 'Bußgeld: ' : 'Behandlung: ') + eur(fee), 3); if (job) endJob(false, ''); G.outT = 2.6; G.outF = () => { pay(-fee); G.hp = 100; G.heat = 0; G.bust = 0; for (const c of [...cars]) if (c.driver === 'cop') dropCar(c); if (me.car) { me.car.driver = null; me.car = null; } const L = k === 'ERWISCHT' ? W.land.Polizei : W.land['St. Marien']; place(L.x, L.z); G.state = 'play'; }; }
 function place(x, z) { const n = W.nodes[W.nearest(x, z)], r = W.adj[W.nearest(x, z)][0], m = W.nodes[r.to]; const dx = (m.x - n.x) / r.len, dz = (m.z - n.z) / r.len; me.x = n.x - dz * (r.w / 2 + 1); me.z = n.z + dx * (r.w / 2 + 1); W.push(me, .4); me.yaw = look.yaw = Math.atan2(dx, dz); me.v = me.y = me.vy = 0; me.down = 0; me.safe = 3; G.fresh = 60; camP = null; }
 
@@ -258,7 +263,7 @@ const act = {
     limiter=limiter ? 0 : (W.road(me.x,me.z)?.s.limit || Math.max(10,Math.round(speed(me.car)*.36)*10));
     tip(limiter?'Begrenzer auf '+limiter+' km/h':'Begrenzer aus',1.8);
   },
-  use() { if (G.state === 'talk') return story.adv(); if (G.state !== 'play') return; if (me.car) leave(); else if (me.down <= 0) { const n = story.nearBy(), c = nearCar(), x = extra.nearBy(); if (n) n[1](); else if (c) enter(c); else if (x) x[1](); } }, horn() { if (me.car && G.state === 'play') { me.car.type === 'rad' ? snd.bike() : snd.horn(); for (const p of peds) if (hyp(p.x - me.x, p.z - me.z) < 18) p.run = 3; } }, radio() {
+  use() { if (G.state === 'talk') return story.adv(); if (G.state !== 'play') return; if (ruhe?.busy) { const q = ruhe.nearBy(); if (q) return q[1](); ruhe.ende(); } if (me.car) leave(); else if (me.down <= 0) { const n = story.nearBy(), c = nearCar(), x = extra.nearBy(); if (n) n[1](); else if (c) enter(c); else if (x) x[1](); } }, horn() { if (me.car && G.state === 'play') { me.car.type === 'rad' ? snd.bike() : snd.horn(); for (const p of peds) if (hyp(p.x - me.x, p.z - me.z) < 18) p.run = 3; } }, radio() {
     if (G.state !== 'play') return;
     if (store.mus === false) return tip('Musik ist in der Pause ausgeschaltet.', 2);
     store.station = snd.nextStation();
@@ -270,7 +275,7 @@ const act = {
   map() { if (G.state === 'play') { G.state = 'map'; show('#map', true); snd.pause(true); view = { x: me.x, z: me.z, s: Math.max(innerWidth, innerHeight) / 1500 }; drawMap(); } else if (G.state === 'map') { G.state = 'play'; show('#map', false); snd.pause(false); } },
 };
 let stepD = 0, wetO = false; function stepMe(dt) {
-  me.safe = Math.max(0, me.safe - dt); if (G.state === 'talk') { me.safe = Math.max(me.safe, .5); me.v = 0; animFigure(me.fig, 0, dt); if (me.car) { me.car.thr = 0; me.car.brk = +(me.car.f > .5); me.car.steer = 0; } return; } if (G.hp < 100 && G.t - (G.hurtT || 0) > 6) G.hp = Math.min(100, G.hp + dt * 5); const kx = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), ky = (keys.KeyW || keys.ArrowUp || 0) - (keys.KeyS || keys.ArrowDown || 0);
+  if (G.state !== 'talk' && ruhe?.step(dt)) return; me.safe = Math.max(0, me.safe - dt); if (G.state === 'talk') { me.safe = Math.max(me.safe, .5); me.v = 0; animFigure(me.fig, 0, dt); if (me.car) { me.car.thr = 0; me.car.brk = +(me.car.f > .5); me.car.steer = 0; } return; } if (G.hp < 100 && G.t - (G.hurtT || 0) > 6) G.hp = Math.min(100, G.hp + dt * 5); const kx = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), ky = (keys.KeyW || keys.ArrowUp || 0) - (keys.KeyS || keys.ArrowDown || 0);
   if (me.car) {
     const c = me.car, want = clamp(kx + inp.x, -1, 1); const returnWheel=want===0 || want*c.steer<0;
     const slew=dt*(returnWheel?5.7:2.55)/(1+speed(c)*.016);
@@ -292,7 +297,7 @@ let hard; const offAsphalt = (x, z) => { hard ||= W.polys.filter(r => r.t === 'a
 
 // ---------- Kamera
 let camP = null, camS = 0; const camL = new THREE.Vector3(); function camera(dt) {
-  const c = me.car, v = c ? speed(c) : me.v; look.idle += dt;
+  const c = me.car, v = c ? speed(c) : me.v; look.idle += dt; if (ruhe?.camera(dt)) return;
   if(cockpit && motorCar(c)){
     if(look.idle>.8)look.pitch+=(.24-look.pitch)*Math.min(1,dt*5);
     driverCamera(cam,c,dt,look);return;
@@ -318,7 +323,7 @@ function startJob(k) { const J = k === 'story' ? { ...story.JOB(), go: story.go 
 function endJob(ok, t) { const j = job; job = null; j?.stop?.(); target = null; route = null; if (j.car && j.car !== me.car) j.car.keep = 0; if (ok) { G.done++; save(); snd.jingle(true); msg('Auftrag erledigt', t, 4); } else if (t) { snd.jingle(false); msg('Auftrag geplatzt', t, 3.5); } G.jobT = G.t + 5; }
 function stepJobs(dt) {
   const inside = p => near(p, me.car ? 5.5 : 2.4);
-  for (const s of spots) { const v = s.paint ? true : !job && !(s.k === 'story' && story.done); s.b.visible = v && near(s, 420); s.b.rotation.y += dt; if (!v || !inside(s)) { s.in = 0; continue; } if (s.in) continue; if (s.paint) { s.in = 1; if (!me.car || me.car.type === 'rad') tip('Lackbude: Komm mit dem Auto wieder. 100 €, neue Farbe, keine Fragen.', 4); else if (!G.heat && me.car.hp > 95) tip('Lackbude: Der Wagen ist noch gut.', 3); else if (G.cash < 100) tip('Lackbude: Das kostet 100 €. So viel hast du nicht.', 4); else { pay(-100); const c = me.car, n = addCar(c.type, c.x, c.z, c.yaw, { driver: 'me', keep: c.keep, vx: c.vx, vz: c.vz }); if (job?.car === c) job.car = n; dropCar(c); me.car = n; G.heat = 0; snd.jingle(true); tip('Frisch lackiert und repariert. Die Polizei sucht jemand anderen.', 4); } } else if ((G.jobT || 0) < G.t && (!me.car || speed(me.car) < 9)) { s.in = 1; startJob(s.k); } }
+  for (const s of spots) { const v = s.paint ? true : !job && !(s.k === 'story' && story.done); s.b.visible = v && !G.ruhe && near(s, 420); s.b.rotation.y += dt; if (!v || G.ruhe || !inside(s)) { s.in = 0; continue; } if (s.in) continue; if (s.paint) { s.in = 1; if (!me.car || me.car.type === 'rad') tip('Lackbude: Komm mit dem Auto wieder. 100 €, neue Farbe, keine Fragen.', 4); else if (!G.heat && me.car.hp > 95) tip('Lackbude: Der Wagen ist noch gut.', 3); else if (G.cash < 100) tip('Lackbude: Das kostet 100 €. So viel hast du nicht.', 4); else { pay(-100); const c = me.car, n = addCar(c.type, c.x, c.z, c.yaw, { driver: 'me', keep: c.keep, vx: c.vx, vz: c.vz }); if (job?.car === c) job.car = n; dropCar(c); me.car = n; G.heat = 0; snd.jingle(true); tip('Frisch lackiert und repariert. Die Polizei sucht jemand anderen.', 4); } } else if ((G.jobT || 0) < G.t && (!me.car || speed(me.car) < 9)) { s.in = 1; startJob(s.k); } }
   tBeam.visible = !!target && (me.car || !near(target, 7)) && !(job?.car && !job.stage && me.car); if (way && near(way, 14)) { way = null; route = null; tip('Ziel erreicht.', 2); }
   if (job) { job.tick?.(dt); if (job && target && near(target, me.car ? 6.5 : 3)) job.hit(); else if (job?.story) job.hint = ''; else if (job) job.hint = ''; if (job) { job.used = (job.used || 0) + dt; job.left -= dt; if (job.left <= 0) endJob(false, 'Zu langsam.'); } }
   if (job) task(job.txt, job.hint || (job.left < 1e6 ? `Noch ${Math.ceil(job.left)} Sekunden` : target ? `${Math.round(hyp(target.x - me.x, target.z - me.z))} m Luftlinie` : '')); else task('');
@@ -398,7 +403,7 @@ function drawMap() {
       if(used.some(([x,y])=>Math.abs(x-u)<112*k && Math.abs(y-v)<31*k)) continue;
       used.push([u,v]);
     }
-    dot(g, ...f(W.land[n]), 3.5 * k, '#fff'); lab(W.land[n], n, '#fff'); } if(view.s>=.28) for (const p of spots) { if (p.k === 'story' && story.done) continue; dot(g, ...f(p), 7 * k, p.k === 'story' ? '#5fd06a' : p.paint ? '#4aa3ff' : '#f7c600'); const [x, y] = f(p); g.lineWidth = 4 * k; g.strokeStyle = '#14130f'; const t = p.paint ? 'Lackbude' : p.k === 'story' ? 'Story: ' + story.JOB().t.slice(3) : JOBS[p.k].t; g.strokeText(t, x, y + 22 * k); g.fillStyle = p.paint ? '#9ccbff' : '#ffdf5e'; g.fillText(t, x, y + 22 * k); } for (const p of places) { dot(g, ...f(p), 7 * k, '#ff8fb8'); lab(p, p.n, '#ffc4da'); } if (target || way) dot(g, ...f(target || way), 9 * k, '#ff5a36'); arrow(g, ...f(me), -(me.car ? me.car.yaw : me.yaw) + Math.PI, 11 * k);
+    dot(g, ...f(W.land[n]), 3.5 * k, '#fff'); lab(W.land[n], n, '#fff'); } if (view.s > 1.1) { g.font = `600 ${12 * k}px "Barlow Condensed",sans-serif`; const bel = []; for (const q of W.laeden.list) { const [u, v] = f(q); if (u < 0 || v < 0 || u > c.width || v > c.height || bel.some(b => Math.abs(b[0] - u) < 74 * k && Math.abs(b[1] - v) < 15 * k)) continue; bel.push([u, v]); dot(g, u, v, 2.4 * k, '#ffd9a0'); g.lineWidth = 3 * k; g.strokeStyle = '#14130f'; g.strokeText(q.n, u, v + 13 * k); g.fillStyle = '#ffe3b8'; g.fillText(q.n, u, v + 13 * k); } g.font = `700 ${15 * k}px "Barlow Condensed",sans-serif`; } if(view.s>=.28) for (const p of spots) { if (p.k === 'story' && story.done) continue; dot(g, ...f(p), 7 * k, p.k === 'story' ? '#5fd06a' : p.paint ? '#4aa3ff' : '#f7c600'); const [x, y] = f(p); g.lineWidth = 4 * k; g.strokeStyle = '#14130f'; const t = p.paint ? 'Lackbude' : p.k === 'story' ? 'Story: ' + story.JOB().t.slice(3) : JOBS[p.k].t; g.strokeText(t, x, y + 22 * k); g.fillStyle = p.paint ? '#9ccbff' : '#ffdf5e'; g.fillText(t, x, y + 22 * k); } for (const p of places) { dot(g, ...f(p), 7 * k, '#ff8fb8'); lab(p, p.n, '#ffc4da'); } if (target || way) dot(g, ...f(target || way), 9 * k, '#ff5a36'); arrow(g, ...f(me), -(me.car ? me.car.yaw : me.yaw) + Math.PI, 11 * k);
 }
 { const c = $('#map canvas'), P = new Map(); let moved = 0, pd = 0; c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) moved = 0; else moved = 99; pd = 0; });
   c.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy); view.x -= dx / view.s / P.size; view.z -= dy / view.s / P.size; if (P.size === 2) { const [a, b] = [...P.values()], d = hyp(a[0] - b[0], a[1] - b[1]); if (pd) view.s = clamp(view.s * d / pd, mapScale(), 4); pd = d; } drawMap(); });
@@ -412,7 +417,7 @@ let train = null; function makeTrain() {
 }
 function stepTrain(dt) {
   if (!train) return; const T = train, L = T.r.len, at = s => { s = clamp(s, 0, L); let i = 1; while (i < T.D.length - 1 && T.D[i] < s) i++; const t = (s - T.D[i - 1]) / (T.D[i] - T.D[i - 1] || 1), a = T.r.p[i - 1], b = T.r.p[i]; return [a[0] + (b[0] - a[0]) * t, T.r.y[i - 1] + (T.r.y[i] - T.r.y[i - 1]) * t, a[1] + (b[1] - a[1]) * t]; };
-  if (T.wait > 0) T.wait -= dt; else { const d = (T.st - T.s) * T.dir, want = d > 0 && !T.done ? Math.min(24, Math.sqrt(Math.max(.05, 1.6 * d))) : 24; T.v += clamp(want - T.v, -2 * dt, .9 * dt); T.s += T.v * T.dir * dt; if (d > 0 && d < .6 && !T.done) { T.done = 1; T.v = 0; T.wait = 18; } if (T.s > L + 60 || T.s < -60) { T.dir *= -1; T.done = 0; T.wait = 25; T.v = 0; } }
+  if (T.ride) { /* Fahrgast: ruhe.js fährt */ } else if (T.wait > 0) T.wait -= dt; else { const d = (T.st - T.s) * T.dir, want = d > 0 && !T.done ? Math.min(24, Math.sqrt(Math.max(.05, 1.6 * d))) : 24; T.v += clamp(want - T.v, -2 * dt, .9 * dt); T.s += T.v * T.dir * dt; if (d > 0 && d < .6 && !T.done) { T.done = 1; T.v = 0; T.wait = 18; } if (T.s > L + 60 || T.s < -60) { T.dir *= -1; T.done = 0; T.wait = 25; T.v = 0; } }
   T.glass.emissiveIntensity = night * .9; T.cars.forEach((g, i) => { const c = T.s - (i - 1.5) * 18.2, a = at(c - 7), b = at(c + 7); g.visible = c > 8 && c < L - 8; g.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .35, (a[2] + b[2]) / 2); g.rotation.y = Math.atan2(b[0] - a[0], b[2] - a[2]); });
 }
 let signs = [], pool = [], signT = 0; const signTex = new Map(); function makeSigns() {
@@ -429,12 +434,12 @@ function drawPlaces() { const e = $('#plist'); e.textContent = ''; places.forEac
 // ---------- Schleife
 let shadowX, shadowZ;
 let last = 0, fr = 0, slowT = 0, hudT = 0; function world(dt) {
-  G.t += dt; G.hour += dt / 45; stepMe(dt); police(dt); for (const c of cars) { if (c.driver === 'ai') driveAI(c, dt); if (c.driver || speed(c) > .05 || c.nudge) stepCar(c, dt); } carPairs(); if (me.car) { me.x = me.car.x; me.z = me.car.z; } stepPeds(dt); populate(dt); stepPuffs(dt); stepTrain(dt); stepSigns(dt); W.traffic(me.x,me.z,G.t); if (G.state === 'play') stepJobs(dt); story.step(dt); extra.step(dt);
+  G.t += dt; G.hour += dt / 45 * (ruhe?.zeit() ?? 1); stepMe(dt); police(dt); for (const c of cars) { if (c.driver === 'ai') driveAI(c, dt); if (c.driver || speed(c) > .05 || c.nudge) stepCar(c, dt); } carPairs(); if (me.car) { me.x = me.car.x; me.z = me.car.z; } stepPeds(dt); populate(dt); stepPuffs(dt); stepTrain(dt); stepSigns(dt); W.traffic(me.x,me.z,G.t); if (G.state === 'play') stepJobs(dt); story.step(dt); extra.step(dt); leben.step(dt);
 }
 function frame(ts) {
   requestAnimationFrame(frame); const raw = (ts - last) / 1000, dt = Math.min(.05, raw || .016); last = ts; if (!W || G.state === 'pause' || G.state === 'map') return;
   if (G.state === 'menu') { G.t += dt; const a = G.t * .06 + 2.2, L = W.land['Wasserturm am Rathaus']; me.x = L.x; me.z = L.z; cam.position.set(L.x + Math.cos(a) * 88, 34, L.z + Math.sin(a) * 88); cam.lookAt(L.x, innerWidth < innerHeight ? 14 : 12, L.z); populate(dt); for (const c of cars) if (c.driver === 'ai') { driveAI(c, dt); stepCar(c, dt); } carPairs(); stepPeds(dt); }
-  else { const n = dt > .026 ? 2 : 1; for (let i = 0; i < n; i++) world(dt / n); camera(dt); story.camera(); if (G.state === 'out') { G.outT -= dt; if (G.outT <= 0) G.outF(); } hud(dt); }
+  else { const n = ruhe.S.halt ? 0 : dt > .026 ? 2 : 1; for (let i = 0; i < n; i++) world(dt / n); camera(dt); story.camera(); if (G.state === 'out') { G.outT -= dt; if (G.outT <= 0) G.outF(); } hud(dt); }
   for (const c of cars) poseCar(c, dt); if (fr % 4 === 0) W.stream(me.car ? me.car.x : me.x, me.car ? me.car.z : me.z, far); if (fr++ % 12 === 0) for (const c of W.chunks) c.o.visible = hyp(c.x - cam.position.x, c.z - cam.position.z) < Math.min(far + (c.pad ?? 190), c.far || 1e9); daylight(); sky.position.copy(cam.position);
   const gx = Math.round(me.x / 4) * 4, gz = Math.round(me.z / 4) * 4; sun.target.position.set(gx, 0, gz); sun.position.set(gx, 0, gz).addScaledVector(sunV, 200); const c = me.car; head.intensity = c && c.hp > 0 ? Math.max(0,night-.32) * 195 : 0; if (c) { const [fx, fz] = fwd(c); head.position.set(c.x + fx * 1.65, 1.35, c.z + fz * 1.65); head.target.position.set(c.x + fx * 22, -.6, c.z + fz * 22); }
   // Auf Touchgeräten die Sonnenkarte seltener erneuern. Kamera und
@@ -445,12 +450,12 @@ function frame(ts) {
     shadowX=gx; shadowZ=gz;
   }
   { const rn = extra?.E?.rain || 0, wx = Math.round(rn * 4); optik.reflect(scene, (G.hour * 1.34 | 0) + '|' + wx, hemi.groundColor, night); hurtF += ((G.hp < 45 ? (45 - G.hp) / 45 : 0) - hurtF) * Math.min(1, dt * 4);
-    stimmung.step(cam.position.x, cam.position.z, look.yaw, night, G.t, dt, G.q); optik.render(scene, () => renderTerrain(ren,scene,cam,sky,W.height,me), { sun: sunV, night, cloud: Math.min(1, rn * 1.5), color: sun.color, t: G.t, hurt: hurtF, wet: W.wet.value }); }
-  if (G.state === 'play' && raw < .5) {
-    slowT = raw > .036 ? slowT + raw : Math.max(0, slowT - raw * 1.5);
+    stimmung.step(cam.position.x, cam.position.z, look.yaw, night, G.t, dt, G.q); optik.render(scene, () => renderTerrain(ren,scene,cam,sky,W.height,me), { sun: sunV, night, cloud: Math.min(1, rn * 1.5), color: sun.color, t: G.t, hurt: hurtF, wet: W.wet.value, look: ruhe.S.look, spiegel: 1 }); ruhe.nachBild(ren.domElement); }
+  if (G.state === 'play' && raw < .5 && G.q0 === undefined) {
+    takt(raw); slowT = raw > .036 && rs < .6 ? slowT + raw : Math.max(0, slowT - raw * 1.5);
     if (slowT > (touch ? 2.4 : 5) && G.q > 0) {
       slowT = 0;
-      G.q--;
+      G.q--; rs = .8;
       quality();
       tip('Grafik eine Stufe reduziert, damit es flüssig läuft.', 3);
     }
@@ -459,7 +464,7 @@ function frame(ts) {
 function hud(dt) {
   if (msgT > 0 && (msgT -= dt) <= 0) show('#msg', false); if (tipT > 0 && (tipT -= dt) <= 0) show('#tip', false); const c = me.car; snd.engine(motorCar(c) && c.hp>0 ? c : null,W.wet.value,cockpit); const song = snd.radio(!!motorCar(c), G.state === 'talk');
   snd.traffic(cars,me,look.yaw,cockpit);
-  { const L = W.land.Stadtkirche, q = me, park = q.x > -520 && q.x < -100 && q.z > 290 && q.z < 660, tr = train?.cars[1]; snd.score({ heat: G.heat, fight: story.S.foes.some(f => f.hp > 0), beer: story.S.beer, night, park, car: !!c && c.type !== 'rad', talk: G.state === 'talk' }); snd.ambient({ hour: G.hour, night, park, car: !!c, church: hyp(L.x - q.x, L.z - q.z), train: tr?.visible ? hyp(tr.position.x - q.x, tr.position.z - q.z) : 1e9, trainV: train?.v || 0 }, dt); } if ((hudT -= dt) > 0) return; hudT = .045; mini(); if (!c) text('#sub', story.info()); text('#cash', eur(G.cash)); [...$('#heat').children].forEach((e, i) => e.classList.toggle('on', i < G.heat)); $('#hp b').style.width = (c ? Math.max(0, c.hp) : G.hp) + '%';
+  { const L = W.land.Stadtkirche, q = me, park = q.x > -520 && q.x < -100 && q.z > 290 && q.z < 660, tr = train?.cars[1]; snd.score({ heat: G.heat, fight: story.S.foes.some(f => f.hp > 0), beer: story.S.beer, night, park, car: !!c && c.type !== 'rad', talk: G.state === 'talk', ruhe: G.ruhe || ruhe.busy }); ruhe.hud(); snd.ambient({ hour: G.hour, night, park, car: !!c, church: hyp(L.x - q.x, L.z - q.z), train: tr?.visible ? hyp(tr.position.x - q.x, tr.position.z - q.z) : 1e9, trainV: train?.v || 0 }, dt); } if ((hudT -= dt) > 0) return; hudT = .045; mini(); if (!c) text('#sub', story.info()); text('#cash', eur(G.cash)); [...$('#heat').children].forEach((e, i) => e.classList.toggle('on', i < G.heat)); $('#hp b').style.width = (c ? Math.max(0, c.hp) : G.hp) + '%';
   const motor=!!motorCar(c) && G.state==='play';
   const playing = motor && song && !G.muted && snd.levels.music > 0;
   show('#nowPlaying',!!playing);
@@ -491,7 +496,7 @@ function hud(dt) {
     if(cockpit)$('#wheel').style.transform='rotate('+c.steer*106+'deg)';
   }
   show('#speed', !!c); if (c) { const e = $('#speed'), v = Math.round(speed(c) * 3.6) + ''; if (e.dataset.v !== v) { e.dataset.v = v; e.innerHTML = v + '<small>km/h</small>'; } } const r = W.road(me.x, me.z), n = r && r.d < 9 ? W.roads.at(me.x, me.z).filter(s => s.n).reduce((b, s) => { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, t = clamp(((me.x - s.x1) * dx + (me.z - s.z1) * dz) / (dx * dx + dz * dz), 0, 1), d = hyp(me.x - s.x1 - dx * t, me.z - s.z1 - dz * t); return d < b[0] ? [d, s.n] : b; }, [16, ''])[1] : ''; show('#street', !!n); if (n) text('#street', n);
-  if (touch) { const nc = !c && nearCar(), nb = story.nearBy() || !nc && extra.nearBy(); show('#bUse', !!c || !!nc || !!nb); text('#bUse', c ? 'Raus' : nb ? nb[0] : 'Rein'); show('#bGo', !!c); show('#bBr', !!c); text('#bHb', c ? 'Drift' : 'Sprung'); } else if (!c && !(tipT > 0)) { const nb = story.nearBy() || !nearCar() && extra.nearBy(); if (nb) tip('E: ' + nb[0], .3); else if (nearCar()) { tip('E: Einsteigen', .3); } } if (G.bust > .5 && G.state === 'play') { tip('Fahr los, sonst haben sie dich!', .3); }
+  if (touch) { const nc = !c && !ruhe.busy && nearCar(), nb = !ruhe.busy && story.nearBy() || !nc && extra.nearBy(); show('#bUse', !!c || !!nc || !!nb); text('#bUse', c ? 'Raus' : nb ? nb[0] : 'Rein'); show('#bGo', !!c); show('#bBr', !!c); text('#bHb', c ? 'Drift' : 'Sprung'); } else if (!c && !(tipT > 0)) { const nb = !ruhe.busy && story.nearBy() || (ruhe.busy || !nearCar()) && extra.nearBy(); if (nb) tip('E: ' + nb[0], .3); else if (!ruhe.busy && nearCar()) { tip('E: Einsteigen', .3); } } if (G.bust > .5 && G.state === 'play') { tip('Fahr los, sonst haben sie dich!', .3); }
 }
 
 // ---------- Eigener Wagen: steht beim Start neben dir und kommt auf Zuruf
@@ -510,7 +515,7 @@ async function boot() {
     if(!res.ok) throw Error(file+' '+res.status);
     return res.json();
   };
-  const [core,region,height,tiles]=await Promise.all([load('city.json'),load('region.json'),loadTerrain(),load('ground/index.json')]);
+  const [core,region,height,tiles,laeden,moebel]=await Promise.all([load('city.json'),load('region.json'),loadTerrain(),load('ground/index.json'),load('laeden.json'),load('moebel.json'),...['500','600','700'].map(w=>document.fonts?.load(w+' 40px "Barlow Condensed"').catch(()=>0))]);
   const replaced=new Set(region[0].replaced);
   const data=core.filter((r,i)=>r.t!=='r' && r.t!=='m' && !(r.t==='b' && replaced.has(i))).concat(region);
   for(const r of data){
@@ -525,7 +530,7 @@ async function boot() {
     }
   }
   bar.style.width='65%';
-  text('#play', 'Häuser werden gebaut'); await new Promise(r => setTimeout(r, 40)); W = buildWorld(scene, data, touch, height, tiles); bar.style.width = '90%'; await new Promise(r => setTimeout(r, 20)); prerender();
+  text('#play', 'Häuser werden gebaut'); await new Promise(r => setTimeout(r, 40)); W = buildWorld(scene, data, touch, height, tiles, laeden, moebel); bar.style.width = '90%'; await new Promise(r => setTimeout(r, 20)); prerender();
   for (const r of data) if (r.t === 'r' && r.c === 2 && !r.u && r.w <= 7) for (let i = 0; i < r.p.length - 2; i += 2) { const ax = r.p[i] / 10, az = r.p[i + 1] / 10, dx = r.p[i + 2] / 10 - ax, dz = r.p[i + 3] / 10 - az, l = hyp(dx, dz); for (let d = 9; d < l - 8; d += 7) if (R() < .47) { const o = r.w / 2 + .67, s = r.o ? 1 : R() < .5 ? 1 : -1; parkSpots.push({ x: ax + dx * d / l - dz / l * o * s, z: az + dz * d / l + dx / l * o * s, yaw: Math.atan2(dx * s, dz * s), type: pick(['klein', 'klein', 'kombi', 'limo', 'limo', 'bulli', 'sport']), color: pick(COLORS) }); } }
   parkSpots.sort(() => R() - .5); parkSpots = parkSpots.filter(s => [-1.6,0,1.6].every(d => {
     const x=s.x+Math.sin(s.yaw)*d, z=s.z+Math.cos(s.yaw)*d, p={x,z};
@@ -534,12 +539,12 @@ async function boot() {
   }));
   me.fig = makeFigure({ shirt: "#2b3038", pants: "#36455e", hair: "#2a1d16", hood: 1, skin: "#e9b994" }); me.fig.visible = false; scene.add(me.fig); tBeam = beam(0xff5a36, 2.4); for (const k in JOBS) { const p = onRoad(JOBS[k].at); spots.push({ ...p, k, b: beam(JOBS[k].col) }); } { const p = onRoad('Feuerwehr'), e = W.adj[p.i][0]; spots.push({ ...p, paint: 1, b: beam(0x4aa3ff, 2.4) }); } for (const s of spots) s.b.position.set(s.x, 0, s.z);
   const moveStory = () => { }; story = makeStory({ G, me, cars, peds, W: () => W, scene, cam, snd, look, inp, keys, touch, tip, msg, pay, crime, harm, aim, puff, store, speed, save, endJob, moveStory, addCar, spawnRoad, party: () => extra.party(), follow(x, z) { if (!target) aim({ x, z, i: W.nearest(x, z) }); target.x = x; target.z = z; target.i = W.nearest(x, z); tBeam.position.set(x, 0, z); }, noAim() { target = null; route = null; } });
-  extra = makeExtra({ G, me, cars, peds, W: () => W, scene, cam, snd, tip, msg, pay, store, save, story, addCar, speed, ren, sun, hemi, sky, touch, busy: () => msgT > 0 || G.state === 'talk', night: () => night });
+  extra = makeExtra({ G, me, cars, peds, W: () => W, scene, cam, snd, tip, msg, pay, store, save, story, addCar, speed, ren, sun, hemi, sky, touch, ruhe: () => ruhe, leben: () => leben, busy: () => msgT > 0 || G.state === 'talk', night: () => night });
   if (!story.done) { const s = { ...story.start, k: 'story', b: beam(0x5fd06a) }; s.b.position.set(s.x, 0, s.z); spots.push(s); }
   for(const name of Object.keys(W.land).sort((a,b)=>a.localeCompare(b,'de'))){
     $('#district').add(new Option(name,name));
   }
-  stimmung = makeStimmung(W, scene, touch); makeTrain(); makeSigns(); drawPlaces();
+  stimmung = makeStimmung(W, scene, touch); makeTrain(); ruhe = makeRuhe({ leben: () => leben, G, me, cars, scene, cam, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, extra, story, driveAI, enter, motorCar, laneCar, speed, spawnRoad, callCar, endJob, myCar: () => myCar, train: () => train, route: () => way ? route : null, job: () => job, camReset() { camP = null; }, scharf(v) { if (v) { G.q0 = G.q; G.q = 2; quality(); optik.level = 2; W.spiegel.value = 1; } else if (G.q0 !== undefined) { G.q = G.q0; G.q0 = undefined; quality(); } }, cockpit(v) { if (cockpit !== v) act.cockpit(); } }); leben = makeLeben({ G, me, peds, scene, cam, ren, snd, tip, msg, store, save, touch, W, extra, story, pay, night: () => night }); makeSigns(); drawPlaces();
   // Wollknäuel: fest verteilt auf Fuß- und Nebenwegen
   const cand = W.nodes.map((n, i) => ({ ...n, i })).filter(n => W.walk[n.i].length && W.walk[n.i].every(e => e.c >= 4) && n.x > W.b.x0 + 40 && n.x < W.b.x1 - 40 && n.z > W.b.z0 + 40 && n.z < W.b.z1 - 40), wg = new THREE.TorusKnotGeometry(.3, .13, 70, 6, 5, 7), wm = new THREE.MeshLambertMaterial({ color: 0xf08bb0, emissive: 0x7a2c4a }); let cur = cand[Math.floor(cand.length * .37)]; for (let k = 0; k < 20 && cur; k++) { const m = new THREE.Mesh(wg, wm); m.position.set(cur.x, 1, cur.z); scene.add(m); wools.push({ id: k, x: cur.x, z: cur.z, m }); let bd = -1, b = null; for (const q of cand) { const d = Math.min(...wools.map(w => hyp(w.x - q.x, w.z - q.z))); if (d > bd) { bd = d; b = q; } } cur = b; }
   text('#facts', `${W.count.toLocaleString('de-DE')} Gebäude. Straßen und Stadtgrenze aus OpenStreetMap (Geofabrik Niedersachsen). Im Kern stammen Gebäude, Gelände und Luftbilder aus LGLN-Daten. Außen sind Dächer, fehlende Höhen und Waldverteilung geschätzt. Im Spiel liegen Straßen weitgehend auf einer Ebene.`);
@@ -570,6 +575,7 @@ async function boot() {
     act.cockpit();
     tip(touch ? 'Karte antippen und Ziel wählen.' : 'W/S Gas und Bremse · A/D lenken · M Ziel · R Radio · C Kamera',4);
   };
+  show('#feier', true); $('#feier').onclick = () => { b.onclick(); G.hour = 18.6; ruhe.setOn(true); ruhe.TUN.bank(); };
   b.onclick = () => { snd.start(); show('#start', false); show('#hud', true); G.state = 'play'; if (places[0]) { place(places[0].x, places[0].z); me.x = places[0].x; me.z = places[0].z; look.yaw = me.yaw = places[0].a || 0; } else { place(-14, -262); me.x = -14; me.z = -268; look.yaw = me.yaw = Math.PI; } me.fig.visible = true; callCar(); if (myCar) look.yaw = Math.atan2(myCar.x - me.x, myCar.z - me.z); tip(touch ? 'Der rote Delme GT gehört dir: hingehen, „Rein“ tippen. Die Pistole ziehst du mit „Waffe“.' : 'Der rote Delme GT gehört dir, E steigt ein. Q zieht die Pistole, Mausklick schießt.', 8); };
 }
 $('#cab').onclick=act.cockpit; $('#lim').onclick=act.limiter;
@@ -590,4 +596,4 @@ $('#padd').onclick = () => { const n = $('#pname').value.trim().slice(0, 24) || 
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') act.pause(); });
 window.claude?.hot?.snapshot?.(() => ({ cash: G.cash, wool: [...G.wool], done: G.done, q: G.q }));
 boot().catch(e => { console.error(e); $('#play').textContent = 'Laden fehlgeschlagen, bitte neu öffnen'; });
-if (location.hostname === 'localhost') window.dbg = { optik, get stimmung() { return stimmung; }, scene, sun, sunV, G, me, cars, peds, act, get W() { return W; }, look, keys, inp, enter, startJob, world, addCar, cam, ren, get job() { return job; }, get target() { return target; }, get route() { return route; }, get places() { return places; }, get train() { return train; }, get spots() { return spots; }, get story() { return story; }, get extra() { return extra; }, callCar, get myCar() { return myCar; }, endJob, crime, place };
+if (location.hostname === 'localhost') window.dbg = { get rs() { return rs; }, get ruhe() { return ruhe; }, get leben() { return leben; }, optik, get stimmung() { return stimmung; }, scene, sun, sunV, G, me, cars, peds, act, get W() { return W; }, look, keys, inp, enter, startJob, world, addCar, cam, ren, get job() { return job; }, get target() { return target; }, get route() { return route; }, get places() { return places; }, get train() { return train; }, get spots() { return spots; }, get story() { return story; }, get extra() { return extra; }, callCar, get myCar() { return myCar; }, endJob, crime, place };

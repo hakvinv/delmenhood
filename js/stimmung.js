@@ -20,7 +20,7 @@ export function makeStimmung(W, scene, touch) {
   const grass = new THREE.InstancedMesh(geo, mat, MAX); grass.count = 0; grass.frustumCulled = false; grass.receiveShadow = true; grass.userData.grounded = true; grass.renderOrder = 1; scene.add(grass);
   const tile = (i, j) => { const k = i + ',' + j; let t = cache.get(k); if (t) return t; t = []; cache.set(k, t); if (cache.size > 900) cache.delete(cache.keys().next().value);
     let s = Math.abs(i * 73856093 ^ j * 19349663) % 2147483646 + 1; const r = () => (s = s * 16807 % 2147483647) / 2147483647, n = Math.round(T / STEP);
-    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const x = i * T + (a + r()) * STEP, z = j * T + (b + r()) * STEP, q = r(), e = r(), c = pixel(x, z); if (!c) continue; const [R0, G0, B0] = c, lu = (R0 + G0 + B0) / 3 + 1, g = (G0 - Math.max(R0, B0)) / lu, dens = Math.min(1, Math.max(0, (g + .035) / .075)) * (B0 > R0 * 1.02 ? 0 : 1) * (lu < 26 ? .4 : 1); if (q > dens) continue; const w = W.road(x, z); if (w && w.d < (w.s.c <= 2 ? 2.5 : .35) || W.inWater(x, z)) continue; t.push(x, z, .7 + e * .75, r() * 6.283, Math.min(1, (R0 * .74 + 30) / 255), Math.min(1, (G0 * .84 + 42) / 255), Math.min(1, (B0 * .42 + 10) / 255)); }
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const x = i * T + (a + r()) * STEP, z = j * T + (b + r()) * STEP, q = r(), e = r(), c = pixel(x, z); if (!c) continue; const [R0, G0, B0] = c, lu = (R0 + G0 + B0) / 3 + 1, g = (G0 - Math.max(R0, B0)) / lu, dens = Math.min(1, Math.max(0, (g + .035) / .075)) * (B0 > R0 * 1.02 ? 0 : 1) * (lu < 26 ? .4 : 1); if (q > dens) continue; const w = W.road(x, z); if (w && w.d < (w.s.c <= 2 ? 2.5 : w.s.c === 5 ? 8 : .35) || W.inWater(x, z) || Math.hypot(x + 74, z - 203) < 34) continue; t.push(x, z, .7 + e * .75, r() * 6.283, Math.min(1, (R0 * .74 + 30) / 255), Math.min(1, (G0 * .84 + 42) / 255), Math.min(1, (B0 * .42 + 10) / 255)); }
     return t; };
   const d = new THREE.Object3D(), col = new THREE.Color();
   function plant(x, z) { let n = 0; const a = Math.floor((x - R) / T), b = Math.floor((x + R) / T), c = Math.floor((z - R) / T), e = Math.floor((z + R) / T); for (let i = a; i <= b; i++) for (let j = c; j <= e; j++) { if (Math.hypot((i + .5) * T - x, (j + .5) * T - z) > R + 5) continue; const t = tile(i, j); for (let k = 0; k < t.length && n < MAX; k += 7) { d.position.set(t[k], W.height(t[k], t[k + 1]), t[k + 1]); d.rotation.y = t[k + 3]; d.scale.setScalar(t[k + 2]); d.updateMatrix(); grass.setMatrixAt(n, d.matrix); grass.setColorAt(n++, col.setRGB(t[k + 4], t[k + 5], t[k + 6], THREE.SRGBColorSpace)); } } grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true; }
@@ -31,7 +31,7 @@ export function makeStimmung(W, scene, touch) {
     for (const l of L) { l.k += ((l.keep ? 1 : 0) - l.k) * Math.min(1, dt * 5); l.p.intensity = l.k * Math.max(0, night - .15) * 42; } };
 
   return { step(x, z, yaw, night, t, dt, q) {
-    un.gT.value = t; un.gC.value.set(x, z); grass.visible = q > 0;
+    un.gT.value = t; un.gC.value.set(x, z); grass.visible = q > 0 && W.snow.value < .4;
     for (const e of far) if (!e.on && Math.abs(e.cx - x) < 700 && Math.abs(e.cz - z) < 700) { e.on = 1; load('ground/' + e.f, 512, e.uv); }
     if (q > 0 && Math.hypot(x - lx, z - lz) > 3.5) { lx = x; lz = z; plant(x, z); } lamps(x, z, yaw, night, dt);
   }, grass, L };

@@ -87,7 +87,7 @@ export function makeStory(X) {
   const dotM = new THREE.MeshBasicMaterial({ color: 0x5fd06a });
   const inGraft = (x, z) => x > -480 && x < -110 && z > 300 && z < 640;
   function customers(dt) {
-    const open = (S.ch >= 3 || S.job && K[S.ch]?.s[S.job.i]?.sell) && S.bag > 0; S.custT -= dt;
+    const open = !G.ruhe && (S.ch >= 3 || S.job && K[S.ch]?.s[S.job.i]?.sell) && S.bag > 0; S.custT -= dt;
     for (const c of [...S.cust]) { c.t -= dt; animFigure(c.fig, c.go ? 1.6 : 0, dt); if (c.go) { c.x += Math.sin(c.yaw) * 1.6 * dt; c.z += Math.cos(c.yaw) * 1.6 * dt; W.push(c, .3); c.fig.position.set(c.x, 0, c.z); } c.dot.visible = !c.go; c.dot.position.y = 2.15 + Math.sin(G.t * 3) * .06; if (c.t < 0 || !open && !c.go) { scene.remove(c.fig); S.cust.splice(S.cust.indexOf(c), 1); } }
     if (!open || S.custT > 0 || S.cust.filter(c => !c.go).length >= 4 || hyp(me.x + 270, me.z - 440) > 320) return; S.custT = 1.5;
     const i = pick(walkable), n = W.nodes[i], d = hyp(n.x - me.x, n.z - me.z); if (!inGraft(n.x, n.z) || school(n.x, n.z) || d < 15 || d > 260 || S.cust.some(c => hyp(c.x - n.x, c.z - n.z) < 25)) { S.custT = 0; return; }
@@ -115,7 +115,7 @@ export function makeStory(X) {
   // ---------- Schießen
   const my = [null, gunMesh(false), gunMesh(true)]; for (const g of my) if (g) { g.visible = false; me.fig.userData.A[1].add(g); }
   const gunHud = () => { const on = S.gun > 0 && !me.car; $('#cross').hidden = !(on && S.out); $('#bGun').hidden = !on || !touch; $('#bFire').hidden = !(on && S.out && touch); my.forEach((g, i) => g && (g.visible = S.out && i === S.gun)); };
-  const toggle = () => { if (!S.gun || me.car || G.state !== 'play') return; if (!S.out && school(me.x, me.z)) return tip('Schulgelände. Die Waffe bleibt stecken.', 2.5); S.out = !S.out; gunHud(); };
+  const toggle = () => { if (G.ruhe) return tip('Feierabend. Die Knarre hat auch frei.', 2.5); if (!S.gun || me.car || G.state !== 'play') return; if (!S.out && school(me.x, me.z)) return tip('Schulgelände. Die Waffe bleibt stecken.', 2.5); S.out = !S.out; gunHud(); };
   function fire() {
     if (!S.out || !S.gun || me.car || me.down > 0 || S.cd > 0 || S.rel > 0 || G.state !== 'play') return; if (school(me.x, me.z)) { S.out = false; gunHud(); return tip('Schulgelände. Die Waffe bleibt stecken.', 2.5); }
     S.cd = S.gun === 2 ? .11 : .34; if (--S.mag <= 0) { S.rel = 1.3; tip('Nachladen', 1.2); snd.reload(); } snd.shot(1); G.shake = Math.max(G.shake || 0, .12); const v = new THREE.Vector3(); cam.getWorldDirection(v); const ya = Math.atan2(v.x, v.z); let b = null, bs = 1e9;

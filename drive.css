@@ -69,3 +69,19 @@
 
 /* Querformat am Handy: Waffe links neben die Sprungtaste, Lebensbalken bleibt frei */
 @media (pointer:coarse) and (max-height:480px){#bGun{top:auto!important;right:196px!important;bottom:148px!important}}
+
+/* Feierabend */
+#feier{background:#7fb3a0;color:#10201b;font-size:24px;padding:12px 34px;border-radius:8px;font-weight:700}
+#hud{transition:opacity .5s}.still #hud{opacity:0;transition:opacity 1.8s}.still #view{cursor:none}
+.ruhe :is(#heat,#hp,#arm,#task,#boss),.ruhe #hud :is(#bGun,#bFire,#cross){display:none!important}
+#blende{position:fixed;inset:0;background:#07090c;opacity:0;pointer-events:none;transition:opacity .4s;z-index:4}#blende.zu{opacity:1}
+#fenster{position:fixed;inset:0;pointer-events:none;border:solid #23272c;border-width:clamp(18px,5vh,54px) clamp(14px,4vw,64px) clamp(26px,9vh,96px);border-radius:0;box-shadow:inset 0 0 0 3px #0d0f12,inset 0 0 90px #0009;background:linear-gradient(112deg,#fff0 38%,#ffffff12 43%,#ffffff05 50%,#fff0 51%)}
+#fenster:before{content:"";position:absolute;inset:-3px;border-radius:26px;box-shadow:0 0 0 60px #23272c,inset 0 0 0 5px #3b4148}
+#ruheP{position:fixed;inset:0;z-index:5;background:#0c1512cc;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 16px 28px;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}#ruheP>div{max-width:640px;margin:auto}
+#ruheP h2{font-size:38px;line-height:1.05}#ruheP p{font-weight:500;margin:8px 0 14px;color:#cfe0d8}#ruheP h3{font-size:21px;margin:20px 0 9px;color:#9fd3bf}#ruheP .row button{background:#1f3a31;font-size:18px}#ruheP .row button:hover{background:#29503f}#ruheP .unten{margin-top:26px}#ruheP .unten button{background:#2b313b}
+#atem{position:fixed;left:50%;bottom:16vh;width:170px;height:170px;margin-left:-85px;pointer-events:none;display:grid;place-items:center;z-index:2;text-shadow:0 1px 5px #000a}#atem i{position:absolute;inset:0;border-radius:50%;border:2px solid #dff3ea;background:radial-gradient(#bfe8d655,#bfe8d612 70%)}#atem span{font-size:22px;font-weight:600}
+#foto{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;background:#101318d9;border-radius:14px;padding:10px 16px;z-index:3;width:max-content;max-width:calc(100vw - 20px)}#foto label{display:grid;font-size:14px;font-weight:600}#foto input{width:120px;accent-color:#ffca1c;min-height:24px}#foto button{background:#2b313b;padding:9px 15px;border-radius:8px;min-height:44px}#foto .big{background:#ffca1c;color:#14130f}
+body:has(#foto:not([hidden])) #hud{visibility:hidden}
+#gutenacht{position:fixed;inset:0;z-index:9;background:#04060a;display:grid;place-content:center;text-align:center;gap:6px;animation:nacht 7s ease-in}#gutenacht b{font-size:40px}#gutenacht span{color:#8b97a4;font-weight:500}@keyframes nacht{from{opacity:0}}
+@media(max-height:520px){#feier{padding:10px 22px;font-size:21px}#ruheP h2{font-size:28px}#ruheP h3{margin:12px 0 6px}#atem{width:120px;height:120px;margin-left:-60px;bottom:10vh}}
+@media(max-width:700px){#feier{padding:10px 22px;font-size:21px}#foto input{width:92px}}

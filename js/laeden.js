@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+
+// Satire-Läden an echten Ladenstandorten (Daten: tools/laeden.py). Alle Namen sind erfunden oder verballhornt, keine Logos.
+export const kante = (a, d) => [a[0], a[1], d[0], d[1]].map(v => Math.round(v * 10)).join();
+export function ladenPlan(list) { const m = new Map(); list.forEach((q, i) => { q.i = i; const k = q.e.slice(0, 2).join() + ',' + q.e.slice(2).join(); (m.get(k) || m.set(k, []).get(k)).push(q); }); return m; }
+
+const pick = a => a[Math.random() * a.length | 0];
+// Ware: [Text, Preis, Lebenspunkte]
+const WARE = {
+  bakery: [['Ein Franzbrötchen. Klebt bis Bremen.', 2, 25], ['Ein belegtes Brötchen. Belegt seit heute früh.', 3, 25], ['Ein Stück Butterkuchen. Beerdigungsgröße.', 3, 30], ['Kaffee, schwarz. Wie der Humor an der Theke.', 2, 15]],
+  fast_food: [['Döner mit allem. Auch auf der Jacke.', 7, 45], ['Pommes Schranke. Heiß wie der Asphalt im August.', 4, 30], ['Currywurst. Die Soße bleibt für immer.', 5, 35], ['Falafel. Extra Knoblauch, extra Abstand.', 6, 40]],
+  restaurant: [['Das Tagesgericht. Es war gestern auch schon da.', 12, 60], ['Pizza Nummer 12. Wie immer.', 9, 55], ['Grünkohl mit Pinkel. Der legale.', 11, 60], ['Leitungswasser. Der Kellner seufzt.', 1, 10]],
+  cafe: [['Ein Kännchen. Draußen gibt’s nur Kännchen.', 5, 25], ['Hafermilch-Cappuccino. Fragt niemand, wissen alle.', 4, 20], ['Käsekuchen. Ohne Rosinen, wie es sich gehört.', 4, 30]],
+  ice_cream: [['Drei Kugeln Schlumpf. Kein Kommentar.', 5, 25], ['Spaghettieis. Mit echtem Käse, haha. Nein.', 7, 35]],
+  butcher: [['Eine Scheibe Gesichtswurst auf die Hand. Gratis.', 0, 15], ['Mettbrötchen mit Zwiebeln. Heute keine Küsse.', 2, 25]],
+  kiosk: [['Eine gemischte Tüte für zwei Euro. Alles Lakritz.', 2, 15], ['Ein Rubbellos. Niete.', 2, 0], ['Eine Zeitung. Delmenhorst steht auf Seite 7.', 2, 0], ['Ein Radler. Fürs Gleichgewicht.', 2, 10]],
+  pub: [['Ein Kurzer aufs Haus. Und einer auf den Nachbarn.', 0, 10], ['Eine Frikadelle aus dem Glas. Mutig.', 2, 15]], bar: [['Ein alkoholfreier Mai Tai. Im Dezember.', 8, 20]],
+  supermarket: [['Einmal Pfand weggebracht: 3,75 €. Reich.', -4, 0], ['Milch vergessen, dafür fünf andere Sachen.', 18, 10], ['Kasse 2 macht auf. Du stehst an Kasse 1.', 6, 5], ['Zwei Bananen und ein Stück Butter. Die Butter war teurer.', 5, 15]],
+  hairdresser: [['Einmal Spitzen schneiden. „Nur ein bisschen kürzer.“ Aha.', 18, 0, 'haar']], clothes: [['Neues Outfit. Der Bon ist jetzt schon weg.', 25, 0, 'kleid'], ['Drei Paar Socken im Angebot. Es sind zwei.', 5, 0]],
+  pharmacy: [['Hustenbonbons und eine Zeitschrift über Venen.', 4, 40], ['Pflaster mit Dinos. Es gab keine anderen.', 3, 50]], optician: [['Sehtest: „Q, R … ist das ein Hund?“', 0, 5]], hearing_aids: [['„WIE BITTE?“, sagst du. Bestanden.', 0, 5]],
+  bank: [['Der Automat gibt nur Fünfziger. Du wolltest Zwanzig.', 0, 0], ['Kontoauszug geholt. Schnell weggeguckt.', 0, 0]], fuel: [['Einmal volltanken. Die Zahl läuft schneller als der Sprit.', 60, 0, 'tank'], ['Bockwurst mit Senf. Nachts um drei die beste der Welt.', 3, 30]],
+  florist: [['Ein Strauß Tulpen. Für dich selbst, warum nicht.', 9, 15]], fitness_centre: [['Probetraining. Du hast die Sauna gefunden.', 0, 30]], tattoo: [['„Der Wasserturm, aber klein.“ Du überlegst es dir noch mal.', 0, 0]],
+  travel_agency: [['„Was Ruhiges.“ Man empfiehlt dir die Graft.', 0, 10]], car: [['Der Verkäufer klopft auf die Motorhaube. „Läuft.“', 0, 0]], car_repair: [['Der Meister saugt Luft durch die Zähne. Das wird teuer.', 0, 0, 'reparatur']],
+  adult_gaming_centre: [['Zwei Euro rein, nichts raus. Verlässlich.', 2, 0]], bookmaker: [['Atlas Delmenhorst auf Sieg. Herz schlägt Verstand.', 2, 0]], beauty: [['Gurkenscheiben auf die Augen. Zehn Minuten nichts sehen müssen.', 12, 40]],
+  books: [['Ein Krimi, der in Delmenhorst spielt. Der Gärtner ist aus Ganderkesee.', 12, 10]], '*': [['Du guckst dich um, sagst „danke“ und gehst wieder.', 0, 0], ['„Kann ich helfen?“ – „Nur mal gucken.“', 0, 0], ['Schön warm hier. Du kaufst aus Höflichkeit eine Kleinigkeit.', 3, 5]] };
+const TAT = { bakery: 'Bäcker', fast_food: 'Essen', restaurant: 'Essen', cafe: 'Kaffee', ice_cream: 'Eis', pub: 'Kneipe', bar: 'Bar', hairdresser: 'Schnitt', clothes: 'Shoppen', fuel: 'Tanke', bank: 'Bank' };
+
+export function makeLaeden(W, scene, list, mobile, tools) {
+  const S = 2048, F = mobile ? .62 : 1, pages = []; let P = null; const ram = c => '#' + c;
+  const page = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; pages.push(P = { c, g, x: 0, y: 0, h: 0, p: [], n: [], u: [], i: [] }); };
+  page();
+  const cell = (w, h) => { w = Math.min(S, Math.ceil(w)); h = Math.ceil(h); if (P.x + w > S) { P.x = 0; P.y += P.h + 2; P.h = 0; } if (P.y + h > S) page(); const r = { P, x: P.x, y: P.y, w, h }; P.x += w + 2; P.h = Math.max(P.h, h); return r; };
+  const FONT = ['700 $px "Barlow Condensed","Arial Narrow",sans-serif', '700 $px "Barlow Condensed","Arial Narrow",sans-serif', 'italic 700 $px Georgia,serif', '900 $px "Arial Black","Barlow Condensed",sans-serif', '700 $px Georgia,serif', '700 $px "Barlow Condensed","Arial Narrow",sans-serif'];
+  const write = (g, t, x, y, px, max, f) => { g.font = f.replace('$', px); const w = g.measureText(t).width; if (w > max) g.font = f.replace('$', px * max / w); g.fillText(t, x, y); };
+  const face = (r, bg, fg, frame) => { const { g } = r.P; g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); g.fillStyle = ram(bg); g.fillRect(r.x, r.y, r.w, r.h); const q = g.createLinearGradient(0, r.y, 0, r.y + r.h); q.addColorStop(0, 'rgba(255,255,255,.13)'); q.addColorStop(.5, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = q; g.fillRect(r.x, r.y, r.w, r.h); if (frame) { g.strokeStyle = ram(fg); g.globalAlpha = .75; g.lineWidth = Math.max(1.5, r.h * .035); const m = r.h * .08; g.strokeRect(r.x + m, r.y + m, r.w - 2 * m, r.h - 2 * m); g.globalAlpha = 1; } g.fillStyle = ram(fg); return g; };
+  // Viereck: Mitte, Richtung u (nach rechts aus Sicht des Betrachters), Normale n
+  const quad = (r, cx, y, cz, ux, uz, nx, nz, w, h) => { const { P: q } = r, b = q.p.length / 3, a = r.x / S, e = (r.x + r.w) / S, t = 1 - r.y / S, o = 1 - (r.y + r.h) / S; for (const [i, j, U, V] of [[-1, -1, a, o], [1, -1, e, o], [1, 1, e, t], [-1, 1, a, t]]) { q.p.push(cx + ux * w / 2 * i, y + h / 2 * j, cz + uz * w / 2 * i); q.n.push(nx, .12, nz); q.u.push(U, V); } q.i.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  const { box, D, C } = tools, dark = C('#2b2e32'), grey = C('#7d8286'), kinds = new Map(), grid = new Map();
+  for (const q of list) {
+    const [ax, az, dx, dz] = q.e.map(v => v / 10), l = Math.hypot(dx - ax, dz - az), [nx, nz] = q.v, ux = nz, uz = -nx, m = (q.s[0] + q.s[1] / 2) / l, x = ax + (dx - ax) * m, z = az + (dz - az) * m, w = q.s[1], H = Math.min(3, q.h - .1), f = FONT[(q.i * 7 + q.n.length) % FONT.length], tall = q.g && q.h > 4.45;
+    q.H = H; const o = .215;
+    { const fh = .58, r = cell(w * 78 * F, fh * 78 * F), g = face(r, ...q.c, !tall && q.i % 3 === 0), X = r.x + r.w / 2, Y = r.y + r.h * .54; if (tall) write(g, q.q || q.n, X, Y, r.h * .6, r.w * .94, FONT[0]); else if (q.q && w > 4.6) { write(g, q.n, r.x + r.w * .3, Y, r.h * .74, r.w * .52, f); g.globalAlpha = .85; write(g, q.q, r.x + r.w * .78, Y, r.h * .36, r.w * .4, FONT[0]); g.globalAlpha = 1; } else write(g, q.n, X, Y, r.h * .74, r.w * .9, f); g.restore(); quad(r, x + nx * o, H - .25, z + nz * o, ux, uz, nx, nz, w, fh); }
+    if (tall) { const W2 = Math.min(w, Math.max(3.4, q.n.length * .62)), h2 = Math.min(1.7, q.h - H - .35), r = cell(W2 * 62 * F, h2 * 62 * F), g = face(r, ...q.c, true); write(g, q.n, r.x + r.w / 2, r.y + r.h * .54, r.h * .7, r.w * .88, f); g.restore(); quad(r, x + nx * .16, H + .25 + h2 / 2, z + nz * .16, ux, uz, nx, nz, W2, h2); }
+    // Nasenschild mit der Branche, von beiden Seiten lesbar
+    if (q.b && q.h > 3.9 && q.i % 5 < 3) { const k = q.b + q.c.join(); let r = kinds.get(k); if (!r) { kinds.set(k, r = cell(118 * F, 62 * F)); const g = face(r, q.c[1], q.c[0], true); write(g, q.b, r.x + r.w / 2, r.y + r.h * .55, r.h * .62, r.w * .8, FONT[0]); g.restore(); } const s = q.i % 2 ? 1 : -1, X = x + ux * s * (w / 2 - .1) + nx * .82, Z = z + uz * s * (w / 2 - .1) + nz * .82; quad(r, X + ux * .045, 3.45, Z + uz * .045, -nx, -nz, ux, uz, 1, .54); quad(r, X - ux * .045, 3.45, Z - uz * .045, nx, nz, -ux, -uz, 1, .54); box(D, X, Z, 3.17, 3.73, .51, .04, Math.atan2(-nz, nx), dark); box(D, x + ux * s * (w / 2 - .1) + nx * .2, z + uz * s * (w / 2 - .1) + nz * .2, 3.42, 3.47, .2, .02, Math.atan2(-nz, nx), dark); }
+    if (q.p) { // Werbemast an der Straße, Tankstellen mit Preisen
+      const [X, Z, a] = q.p, T = q.k === 'fuel', pw = 2.5, ph = T ? 3.3 : 1.75, y0 = T ? 1.5 : 4.4, r = cell(pw * 66 * F, ph * 66 * F), g = face(r, ...q.c, false), cx = r.x + r.w / 2, u = r.h / ph;
+      if (T) { write(g, q.n, cx, r.y + u * .5, u * .62, r.w * .88, FONT[3]); g.fillStyle = '#14161a'; g.fillRect(r.x + r.w * .06, r.y + u, r.w * .88, r.h - u * 1.12); const v = q.i * 37 % 14; [['Super', `1,${72 + v}⁹`], ['Diesel', `1,${61 + v}⁹`], ['Grünkohl', '0,99⁹'], ['Kaffee', 'zu teuer']].forEach(([n, p], i) => { const Y = r.y + u * (1.3 + i * .52); g.textAlign = 'left'; g.fillStyle = '#e9e6dc'; g.font = FONT[0].replace('$', u * .34); g.fillText(n, r.x + r.w * .11, Y); g.textAlign = 'right'; g.fillStyle = '#ffd23a'; g.font = FONT[0].replace('$', u * (i === 3 ? .32 : .42)); g.fillText(p, r.x + r.w * .9, Y); g.textAlign = 'center'; }); }
+      else { write(g, q.n, cx, r.y + r.h * .4, r.h * .42, r.w * .88, f); g.globalAlpha = .9; write(g, q.q || 'Parken nur für Kunden', cx, r.y + r.h * .78, r.h * .17, r.w * .88, FONT[0]); g.globalAlpha = 1; } g.restore();
+      const sx = Math.sin(a), cz = Math.cos(a), rx = cz, rz = -sx; for (const s of [1, -1]) quad(r, X + sx * s * .15, y0 + ph / 2, Z + cz * s * .15, rx * s, rz * s, sx * s, cz * s, pw, ph); box(D, X, Z, y0 - .05, y0 + ph + .05, pw / 2 + .06, .14, a, dark); for (const s of T ? [-.9, .9] : [-.8, .8]) box(D, X + rx * s, Z + rz * s, 0, y0, .07, .07, a, grey); W.walls.addSeg({ x1: X - rx, z1: Z - rz, x2: X + rx, z2: Z + rz, h: 2 }, 1.5);
+    }
+    const k = Math.floor(q.x / 20) + ',' + Math.floor(q.z / 20); (grid.get(k) || grid.set(k, []).get(k)).push(q);
+  }
+  const mats = pages.map(p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.u, 2)); g.setIndex(p.i); const t = new THREE.CanvasTexture(p.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = mobile ? 2 : 8; t.onUpdate = () => { p.c.width = p.c.height = 1; t.onUpdate = null; }; const m = new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .1 }), o = new THREE.Mesh(g, m); o.frustumCulled = false; scene.add(o); return m; });
+  const near = (x, z, d = 1.9) => { let b = null; const i = Math.floor(x / 20), j = Math.floor(z / 20); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const q of grid.get(i + a + ',' + (j + c)) || []) { const e = Math.hypot(q.x - x, q.z - z); if (e < d) { d = e; b = q; } } return b; };
+  return { list, near, night(n) { for (const m of mats) m.emissiveIntensity = .08 + n * .95; }, tat: q => TAT[q.k] || 'Laden', ware: q => pick(WARE[q.k] || WARE['*']) };
+}

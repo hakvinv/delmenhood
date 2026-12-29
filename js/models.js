@@ -1,7 +1,7 @@
 // Autos und Figuren, komplett aus einfachen Formen gebaut.
 import * as THREE from 'three';
 import { carGeometry, carMat } from './wagen.js';
-export { makeFigure, animFigure, dress, aim, ride } from './figur.js';
+export { makeFigure, animFigure, dress, aim, ride, sit, angel, ruder } from './figur.js';
 const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 export const merge = list => { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const n = list.reduce((s, q) => s + q.attributes[k].array.length, 0), a = new Float32Array(n); let o = 0; for (const q of list) { a.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, 3)); } return g; };
 const box = (w, h, l, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, l).translate(x, y, z), c);
