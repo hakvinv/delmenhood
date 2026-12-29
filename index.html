@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#20242b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Delmenhood">
+<meta name="description" content="Delmenhood: Delmenhorst im Maßstab 1:1 als Open-World-Spiel im Browser.">
+<meta charset="utf-8">
+<title>Delmenhood</title>
+<meta name="claude:search" content="Delmenhood is a 3D open-world driving game in German, set in the real town centre of Delmenhorst at 1:1 scale, built from OpenStreetMap streets and official 3D building, terrain and aerial data. The player walks, takes cars, runs delivery, taxi, race and car-theft jobs, dodges the police and collects hidden balls of wool. Look: brick houses, dusk light and yellow German town-sign lettering. Similar to a GTA-style sandbox game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+@font-face{font-family:"Barlow Condensed";src:url(vendor/barlow/Medium.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(vendor/barlow/SemiBold.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(vendor/barlow/Bold.ttf);font-weight:700;font-display:swap}
+</style>
+<style>
+:root{color-scheme:dark;--sign:#f7c600;--ink:#14130f;--blue:#2f7dff;--paper:#f6f3ea}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#20242b;color:var(--paper);font:600 17px/1.3 "Barlow Condensed","DIN Alternate","Arial Narrow",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{display:block;touch-action:none}#view{position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}[hidden]{display:none!important}
+.sign{background:var(--sign);color:var(--ink);border-radius:10px;box-shadow:inset 0 0 0 3px var(--sign),inset 0 0 0 6px var(--ink),0 6px 24px #0007}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="drive.css">
+</head>
+<body>
+<canvas id="view" aria-label="Spielansicht"></canvas>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000b}
+#hud button{pointer-events:auto}
+#mini{position:absolute;left:12px;top:12px;width:132px;height:132px;border-radius:50%;box-shadow:0 0 0 3px #14130f,0 0 0 5px #f6f3ea;pointer-events:auto;cursor:pointer}
+#tr{position:absolute;right:12px;top:10px;text-align:right}
+#cash{font-size:30px;font-weight:700;line-height:1}
+#heat{display:flex;gap:5px;justify-content:flex-end;margin:7px 0 6px}
+#heat i{width:19px;height:15px;border-radius:9px 9px 2px 2px;background:#0d1a33b0;box-shadow:inset 0 0 0 1.5px #ffffff50}
+#heat i.on{background:var(--blue);box-shadow:0 0 12px var(--blue),inset 0 0 0 1.5px #cfe2ff;animation:bl .7s steps(2) infinite}
+#heat i.on:nth-child(even){animation-delay:.35s}@keyframes bl{50%{background:#143a8c;box-shadow:inset 0 0 0 1.5px #cfe2ff}}
+#hp{width:120px;height:7px;background:#0008;border-radius:4px;margin-left:auto;overflow:hidden}#hp b{display:block;height:100%;background:#e8e2d2;width:100%}
+#sub{font-size:15px;margin-top:5px}
+#menu{position:absolute;left:12px;top:158px;display:flex;flex-direction:column;gap:8px}
+#menu button{width:44px;height:44px;border-radius:50%;background:#14130fb8;display:grid;place-items:center}
+#menu svg,.pad svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#task{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:min(440px,calc(100vw - 330px));padding:10px 18px;text-align:center;text-shadow:none;line-height:1.15}
+#task b{display:block;font-size:20px;font-weight:700}#task span{font-size:16px;font-weight:500}
+#street{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;color:#14130f;text-shadow:none;border-radius:4px;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.5px #14130f;padding:5px 14px;white-space:nowrap;font-size:18px}
+#speed{position:absolute;right:16px;bottom:16px;font-size:46px;font-weight:700;line-height:.9;text-align:right}#speed small{font-size:16px;display:block;font-weight:600}
+#msg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:clamp(34px,8vw,64px);font-weight:700;text-align:center;line-height:1;width:92vw;text-shadow:0 3px 14px #000}#msg small{display:block;font-size:20px;margin-top:8px;font-weight:600}
+#tip{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);background:#14130fd0;padding:7px 14px;border-radius:8px;text-align:center;max-width:min(420px,88vw)}
+.pad{position:absolute;inset:0;display:none}.touch .pad{display:block}
+#stick{position:absolute;left:22px;bottom:34px;width:128px;height:128px;border-radius:50%;background:#14130f66;box-shadow:inset 0 0 0 2px #ffffff66}#stick i{position:absolute;left:37px;top:37px;width:54px;height:54px;border-radius:50%;background:#f6f3eae0}
+.pad button{position:absolute;border-radius:50%;background:#14130f99;box-shadow:inset 0 0 0 2px #ffffff77;width:64px;height:64px;font-size:16px;display:grid;place-items:center;touch-action:none}
+.pad button.on{background:#f6f3ea;color:#14130f;text-shadow:none}
+#bGo{right:20px;bottom:96px;width:84px!important;height:84px!important}#bBr{right:114px;bottom:72px}#bHb{right:116px;bottom:148px}#bUse{right:30px;bottom:194px;background:var(--sign)!important;color:var(--ink);text-shadow:none}
+.touch #speed{bottom:18px;font-size:36px}.touch #speed small{display:inline;margin-left:4px}.touch #street{bottom:auto;top:auto;bottom:176px;left:14px;transform:none;font-size:15px;padding:4px 10px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}.touch #tip{bottom:290px}
+#arm{width:120px;height:4px;margin:3px 0 0 auto;overflow:hidden;border-radius:3px}#arm b{display:block;height:100%;width:0;background:#5aa0ff}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:#14130fee;border-radius:10px;border-bottom:4px solid var(--sign);padding:10px 24px;text-align:center;text-shadow:none;max-width:88vw}#toast small,#toast span{display:block;font-weight:500;font-size:15px}#toast b{font-size:24px;color:var(--sign)}
+#boss{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);width:min(420px,70vw);text-align:center;font-size:19px}#boss div{height:10px;background:#0009;border-radius:5px;overflow:hidden;margin-top:4px}#boss i{display:block;height:100%;background:#4c9a3a}.touch #boss{bottom:auto;top:25%}
+#ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}#ach div{background:#1b2028;border-radius:8px;padding:8px 12px;opacity:.55}#ach .ok{opacity:1;background:#3a3410}#ach b{display:block}#ach .ok b{color:var(--sign)}#ach span{font-weight:500;font-size:15px}
+#talk{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));background:#14130fee;border-left:6px solid var(--sign);border-radius:8px;padding:14px 18px;pointer-events:auto;text-shadow:none}#talk b{color:var(--sign);font-size:19px}#talk p{font-size:20px;font-weight:500;margin:4px 0 12px;line-height:1.25}#talk div{display:flex;flex-wrap:wrap;gap:8px}#talk button{background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 18px;min-height:46px;font-weight:700}
+#hud:has(#talk:not([hidden])) :is(.pad,#street,#tip,#msg){display:none!important}#talk{z-index:2}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;box-shadow:inset 0 0 0 2px #fffc,0 0 0 1px #0007}#cross::after{content:"";position:absolute;left:11px;top:11px;width:4px;height:4px;border-radius:50%;background:#fff}
+#bFire{right:22px;bottom:96px;width:84px!important;height:84px!important;background:#b3322ae0!important}#bGun{right:22px;bottom:270px}
+@media(max-width:700px){#mini{width:104px;height:104px}#menu{top:130px}#task{top:auto;bottom:auto;top:110px;left:auto;right:12px;transform:none;max-width:calc(100vw - 142px);padding:8px 14px;text-align:left}#task b{font-size:18px}#task span{font-size:15px}#cash{font-size:26px}}
+</style>
+<div id="hud" hidden>
+  <div id="dashboard" hidden><div id="cluster"><b id="digit"></b><small>km/h</small></div><div id="wheel"></div></div>
+  <button id="nowPlaying" hidden aria-label="Sender wechseln"><span></span><b></b></button>
+  <div id="navi" hidden><b></b><span></span><small></small></div>
+  <div id="driveBtns" hidden><button id="cab">Fahrerblick</button><button id="lim">LIM</button></div>
+  <div id="driveInfo" hidden><span id="limit" hidden></span><small id="elevation"></small><span id="gear"></span><b id="rpm"></b></div>
+  <canvas id="mini" width="264" height="264" role="button" aria-label="Karte öffnen"></canvas>
+  <div id="menu">
+    <button id="mMap" aria-label="Karte"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/></svg></button>
+    <button id="mRad" aria-label="Radio wechseln"><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9l9-5M8 15h.01M13 13h4M13 16h4"/></svg></button>
+    <button id="mPau" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="tr"><div id="cash">0 €</div><div id="heat"><i></i><i></i><i></i><i></i><i></i></div><div id="hp"><b></b></div><div id="arm"><b id="ar"></b></div><div id="sub"></div></div>
+  <div id="task" class="sign" hidden><b></b><span></span></div>
+  <div id="msg" hidden></div>
+  <div id="toast" hidden><small>Erfolg freigeschaltet</small><b></b><span></span></div>
+  <div id="boss" hidden><b>Onkel Twist</b><div><i></i></div></div>
+  <div id="tip" hidden></div>
+  <div id="street" hidden></div>
+  <div id="speed" hidden></div>
+  <div id="cross" hidden></div>
+  <div id="talk" hidden role="dialog" aria-live="polite"><b></b><p></p><div></div></div>
+  <div class="pad"><div id="stick"><i></i></div>
+    <button id="bGo">Gas</button><button id="bBr">Bremse</button><button id="bHb">Drift</button><button id="bUse" hidden>Rein</button><button id="bGun" hidden>Waffe</button><button id="bFire" hidden>Feuer</button></div>
+</div>
+<style>
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;padding:20px 16px max(24px,env(safe-area-inset-bottom));background:linear-gradient(#0000 45%,#0d0f14d9);text-align:center}
+#start .sign{padding:20px 24px 18px;width:min(480px,100%)}#start h1{font-size:clamp(42px,12vw,70px);line-height:.95;font-weight:700}#start .sign p{font-size:19px;margin-top:6px;font-weight:500}
+#play,.big{background:var(--paper);color:var(--ink);font-size:24px;font-weight:700;padding:12px 40px;border-radius:8px;min-height:52px}#play:disabled{opacity:.75}
+#start>p{font-weight:500;font-size:16px;max-width:560px;text-shadow:0 1px 4px #000}#start a,#pause a,#mapbar a{color:inherit}
+#bar{width:min(300px,80%);height:6px;border-radius:3px;background:#fff4;overflow:hidden}#bar b{display:block;height:100%;width:3%;background:var(--sign)}
+#pause{position:fixed;inset:0;background:#101318ee;overflow:auto;padding:28px 18px}#pause>div{max-width:620px;margin:auto}#pause h2{font-size:38px;line-height:1.05;margin-bottom:14px}#pause dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 18px;margin:18px 0;font-weight:500}#pause dt{font-weight:700;color:var(--sign)}#pause p{font-weight:500;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:10px}.row button{background:#2b313b;padding:10px 18px;border-radius:8px;min-height:46px}.row .big{background:var(--paper)}
+.touch #pause dl{display:none}#pause h3{font-size:24px;margin-top:22px}#pname{font:inherit;background:#0b0d11;color:inherit;border:2px solid #5a6270;border-radius:8px;padding:8px 12px;min-height:46px;flex:1 1 160px;-webkit-user-select:text;user-select:text}#plist div{display:flex;gap:10px;align-items:center;margin-top:8px}#plist span{flex:1}#plist button{background:#2b313b;border-radius:8px;padding:8px 14px;min-height:44px}#map{position:fixed;inset:0;background:#1a1d22}#map canvas{width:100%;height:100%;cursor:grab}#mapbar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;background:#101318e0;display:flex;gap:14px;align-items:center;justify-content:space-between;font-weight:500;font-size:16px}#mapbar button{background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 20px;min-height:44px;font-weight:700}
+</style>
+<main id="start">
+  <div class="sign"><h1>Delmenhood</h1><p>Delmenhorst · Niedersachsen</p></div>
+  <div id="bar"><b></b></div>
+  <div class="launch"><button id="play" disabled>Stadt wird geladen</button>
+    <button id="drive" hidden>Freie Fahrt</button></div>
+  <p>Alles, was hier passiert, ist erfunden. Karten- und Geländedaten: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (ODbL), © GeoBasis-DE/<a href="https://www.lgln.niedersachsen.de">LGLN</a> 2026 (<a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>), bearbeitet</p>
+</main>
+<section id="pause" hidden><div>
+  <h2>Pause</h2>
+  <div class="row"><button class="big" id="pGo">Weiterspielen</button><button id="pQ">Grafik</button><button id="pS">Ton aus</button><button id="pM">Musik aus</button><button id="pA">Auto rufen</button><button id="pW">Wetter wechseln</button><button id="pT">Uhrzeit vorstellen</button><button id="pR">Zur nächsten Straße setzen</button></div>
+  <fieldset id="mix"><legend>Tonmischung</legend>
+    <label>Musik<input type="range" data-bus="music"><output></output></label>
+    <label>Motor &amp; Reifen<input type="range" data-bus="engine"><output></output></label>
+    <label>Umgebung<input type="range" data-bus="surroundings"><output></output></label>
+    <label>Effekte<input type="range" data-bus="effects"><output></output></label>
+  </fieldset>
+  <p>R oder das Radio wechselt zwischen Delme Welle, Graft FM und Stille. Auf der Karte wählst du einen Stadtteil als Ziel oder tippst auf eine Straße.</p>
+  <dl><dt>C / L</dt><dd>Fahrerblick / Tempobegrenzer mit festem Sollwert</dd><dt>W A S D / Pfeile</dt><dd>Laufen und fahren</dd><dt>E</dt><dd>Ein- und aussteigen</dd><dt>Leertaste</dt><dd>Handbremse, zu Fuß springen</dd><dt>Umschalt</dt><dd>Rennen</dd><dt>Maus ziehen</dt><dd>Umschauen</dd><dt>Q, linke Maustaste</dt><dd>Waffe ziehen, schießen</dd><dt>M, R, H, P</dt><dd>Karte, Radio, Hupe, Pause</dd></dl>
+  <p>Fahrerblick schaltet die Kamera um. LIM hält den beim Einschalten gesetzten Höchstwert. Ohne eingetragenes Limit gilt dein gerundetes Tempo. Zum Rückwärtsfahren die Bremse im Stand kurz halten.</p>
+  <p>Die grüne Lichtsäule in der Graft startet die Story in neun Kapiteln, gelbe Lichtsäulen starten Aufträge. Bier gibt es am Kiosk auf dem Markt, Klamotten und Schutzwesten an der Kleiderkiste in der Bahnhofstraße. Dein roter Delme GT steht beim Start neben dir, „Auto rufen“ holt ihn jederzeit her. Fahrräder stehen unabgeschlossen in der Stadt. Auf Schulgelände bleibt die Waffe stecken. In der Lackbude (blau auf der Karte) wirst du die Polizei los. In der Stadt sind 20 Wollknäuel versteckt.</p>
+  <h3>Erfolge: <span id="achn"></span></h3>
+  <div id="ach"></div>
+  <h3>Eigene Orte</h3>
+  <p>Stell dich vor dein Haus und speichere die Stelle. Orte bleiben nur auf diesem Gerät. Der erste ist dein Startpunkt.</p>
+  <div class="row"><input id="pname" maxlength="24" placeholder="Zuhause" aria-label="Name des Ortes"><button id="padd">Hier speichern</button></div>
+  <div id="plist"></div>
+  <p id="facts"></p>
+  <p>Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (ODbL), © GeoBasis-DE/<a href="https://www.lgln.niedersachsen.de">LGLN</a> 2026 (<a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>), bearbeitet. Fassadenfarben an Mühlen-, Louisen-, Koppel- und Bahnhofstraße, Weberstraße, in der Fußgängerzone und am Rathaus nach Fotos von moenk, sajahome, hubert87, Mjas und VIA_KK auf <a href="https://www.mapillary.com">Mapillary</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de">CC BY-SA 4.0</a>). Max-Planck-Gymnasium und Theater nach Fotos von Andreas Praefcke und Bin im Garten auf Wikimedia Commons (CC BY 4.0).</p>
+  <p>Straßennetz und Stadtgrenze © OpenStreetMap-Mitwirkende, <a href="https://download.geofabrik.de/europe/germany/niedersachsen.html">Geofabrik Niedersachsen</a>, ODbL. Ampelphasen, Wegweiser und Haltestellen sind vereinfacht. Die Tempoanzeige nutzt eingetragene Werte ohne zeitliche Ausnahmen. Brücken und Tunnel sind im Fahrmodell weitgehend ebenerdig.</p>
+  <p>Straßenbilder als Vorlage auf Wikimedia Commons · Billboa (<a href="https://commons.wikimedia.org/wiki/File:Friedhofskapelle_in_Delmenhorst,_Wildeshauser_Str.JPG">Kapelle</a>, <a href="https://commons.wikimedia.org/wiki/File:Schornstein_Delme_Klinikum_in_Delmenhorst.jpg">Schornstein</a>, <a href="https://commons.wikimedia.org/wiki/File:Baudenkmal_Delmenhorst_Oldenburger_Stra%C3%9Fe_191_Einfriedung.JPG">Einfriedung</a>), <a href="https://commons.wikimedia.org/wiki/File:Wollepark.jpg">Jacek Rużyczka</a> und <a href="https://commons.wikimedia.org/wiki/File:Delmenhorst_Annenheide_DHE.jpg">DB1BMN</a>.</p>
+  <p>Gelände, Oberflächen, Dachfarben und Gebäudemodelle · © GeoBasis-DE/LGLN 2026, bearbeitet · <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a> · <a href="https://dgm.stac.lgln.niedersachsen.de/">DGM1</a>, <a href="https://dom.stac.lgln.niedersachsen.de/">DOM1</a>, <a href="https://dop.stac.lgln.niedersachsen.de/">DOP20</a>, <a href="https://lod.stac.lgln.niedersachsen.de/">LoD2</a>. Fotovergleich <a href="https://commons.wikimedia.org/wiki/File:Delmenhorst_Lange_Str.jpg">Lange Straße, Exprimidor</a>.</p>
+  <p id="ortsfotos">Fotovorlagen auf Wikimedia Commons (keine Fotos im Spiel) · Graft und Burginsel von <a href="https://commons.wikimedia.org/wiki/File:Delmenhorst_Stadtpark_Die_Graft.JPG">Anaconda74</a>, <a href="https://commons.wikimedia.org/wiki/File:Delmenhorst_Burginsel_2.jpg">Chattus</a> und <a href="https://commons.wikimedia.org/wiki/File:Relief-Burg-Delmenhorst.jpg">PatrickD</a> · Nordwolle von Jürgen Howaldt (<a href="https://commons.wikimedia.org/wiki/File:NordwolleDelmenhorst-2b.jpg">Turbinenhaus</a>, <a href="https://commons.wikimedia.org/wiki/File:NordwolleDelmenhorst-2d.jpg">Wasserturm</a>) · Rathaus von <a href="https://commons.wikimedia.org/wiki/File:Rathaus_und_Wasserturm_Delmenhorst.jpg">Wilhelmine Wulff</a> · Platzgestaltung frei ergänzt · Klinikaltbau von <a href="https://commons.wikimedia.org/wiki/File:Josef-Hospital_Delmenhorst_Hauptgeb%C3%A4ude.jpg">Jacek Rużyczka</a> · Spielplatz von <a href="https://commons.wikimedia.org/wiki/File:Spielplatz_am_Horizont.jpg">ThBruDel</a></p>
+</div></section>
+<section id="map" hidden><canvas></canvas><select id="district" aria-label="Fahrtziel wählen"><option value="">Fahrtziel wählen</option></select><div id="mapbar"><span id="mapt">Ziel auf der Karte antippen oder oben auswählen.</span><button id="mapall">Gesamtstadt</button><button id="mapx">Schließen</button></div></section>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
