@@ -66,3 +66,6 @@
 }
 #elevation{font:600 11px/1.5 system-ui;color:#d9e8e7;white-space:nowrap;position:absolute;bottom:100%;right:0;background:#10181ce6;border-radius:4px;padding:3px 7px;margin-bottom:3px}
 @media(max-height:520px){.touch #elevation{font-size:10px;padding:1px 5px}}
+
+/* Querformat am Handy: Waffe links neben die Sprungtaste, Lebensbalken bleibt frei */
+@media (pointer:coarse) and (max-height:480px){#bGun{top:auto!important;right:196px!important;bottom:148px!important}}
