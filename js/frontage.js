@@ -33,6 +33,8 @@ export function frontage(W,scene,mobile){
   }
   function draw(face){
     const {x,z,ux,uz,nx,nz,l,lo,style,entry,shop,kind,gap,street,road}=face;
+    // Aus der Entfernung bleibt die Silhouette, aus der Nähe die Ausstattung.
+    const near=face.dist<(mobile?36:55)**2, mid=face.dist<(mobile?58:92)**2;
     const yaw=-Math.atan2(uz,ux);
     const seed=Math.abs(Math.floor(x*403+z*167));
     const cols=Math.max(1,Math.round(l/3)), rows=Math.max(1,Math.round(lo/3));
@@ -55,7 +57,7 @@ export function frontage(W,scene,mobile){
     }
     if(!shop)put(0,.025,.165,l,.33,.10,seed%2?0x756960:0x5d5a55);
     if(shop && rows>1)put(0,.18,floor,l,.16,.46,stone);
-    if(style<=2){
+    if(mid && style<=2){
       const fractions=[.243,.258,.288];
       for(let j=shop?1:0;j<Math.min(rows,6);j++){
         for(let i=0;i<cols;i++){
@@ -63,7 +65,13 @@ export function frontage(W,scene,mobile){
           if(!j && entry && i===Math.floor(cols/2))continue;
           const y=(j+fractions[style])*floor, w=bay*[.448,.49,.645][style];
           put(u,.066,y,w,.085,.19,trim);
-          if(!mobile && style!==2)put(u,.04,(j+.83)*floor,w+.07,.105,.115,seed%3?trim:0x794134);
+          if(near && !mobile && style!==2)put(u,.04,(j+.83)*floor,w+.07,.105,.115,seed%3?trim:0x794134);
+          if(near && kind===0 && !shop && rows<=2 && j===0 && (seed+i)%3===0){
+            put(u,.195,y+.12,w*.88,.19,.26,seed%2?0x974930:0x393e3d);
+            put(u,.19,y+.25,w*.86,.11,.24,0x405829);
+            for(const side of [-1,0,1])put(u+side*w*.29,.22,y+.32,.16,.09,.16,
+              [0xffe6bc,0xc34045,0xa376ba][(seed+side+3)%3]);
+          }
           if(j && entry && rows>=3 && rows<=8 && kind===0 && cols>=3 && i%4===1 && gap>3){
             put(u,.58,j*floor+.03,bay*.94,.18,1.35,stone);
             put(u,1.18,j*floor+.54,bay*.94,.89,.075,seed%2?0x797875:0xbcb7aa);
@@ -78,6 +86,11 @@ export function frontage(W,scene,mobile){
     put(door,.5,canopy,1.88,.115,1.12,iron);
     put(door,.38,.095,1.66,.19,.81,stone);
     put(door+.8,.13,1.2,.23,.29,.15,iron);
+    if(near){
+      put(door+.8,.22,1.26,.17,.032,.035,0x181b1c);
+      put(door-.68,.18,2.01,.18,.23,.18,0xf6e3bc);
+      put(door-.68,.18,2.15,.24,.055,.23,iron);
+    }
     if(road>3 || gap<4.2 || gap>17 || l>30)return;
     const setback=road<2?4.8:3.1;
     const depth=gap-setback;
@@ -95,10 +108,10 @@ export function frontage(W,scene,mobile){
         const c=street==='Oldenburger Straße'?0xc2c5bd:0x87513d;
         put(u,depth,.36,len,.72,.18,c);put(u,depth,.745,len,.065,.24,stone);
         put(u,depth,1.02,len,.068,.07,iron);
-        for(let v=-len/2;v<len/2+.1;v+=2)put(u+v,depth,.58,.22,1.16,.22,c);
+        if(mid)for(let v=-len/2;v<len/2+.1;v+=2)put(u+v,depth,.58,.22,1.16,.22,c);
       }else{
         put(u,depth,.32,len,.64,.36,0x354623);
-        for(let j=0;j<len;j+=.55){
+        if(mid)for(let j=0;j<len;j+=near?.55:.98){
           const k=Math.sin(j*1.1+seed);
           put(u+j-len/2+.25,depth,.57,1.13,1.12+k*.17,1.08,k>0?0x799447:0x63833a,bushes);
         }

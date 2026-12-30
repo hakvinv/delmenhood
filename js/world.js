@@ -1,4 +1,7 @@
+import { teileNetz } from './sichtweite.js';
 import { rathaus, markthalle } from './rathaus.js';
+import { bahnhof, ersetzt, imBahnhof, dammHoehe } from './bahnhof.js';
+import { jutecenter, juteErsetzt, juteOhne, vorplatz, laedenNeu, ohneBaum } from './jute.js';
 import { makeBaeume, laubMat, strauch, LAUB } from './baeume.js';
 import { frontage } from './frontage.js';
 import { liftGeometry, landTiles } from './terrain.js';
@@ -265,7 +268,7 @@ function extras(W, scene, roads, plaza, laeden, mobile) {
 export function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
 
 export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moebel = {}) {
-  const plan = ladenPlan(laeden);
+  laeden = laedenNeu(laeden); const plan = ladenPlan(laeden);
   const first=scene.children.length;
   const W = { height, walls: new Grid(), roads: new Grid(), trees: new Grid(), nodes: [], adj: [], walk: [], land: {}, water: [], chunks: [], polys: data };
   attachQueries(W); W.nearRoad = (x, z) => { const r = W.road(x, z); return r && r.s.c <= 4 && r.d < .6; };
@@ -337,7 +340,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     const k = r.cycle ? col.klink : c === 6 ? col.foot : r.k ? col.klink : c === 5 ? col.ped : c >= 3 ? col.side : col.asph; G.strip(r.q, r.w, k); for (const e of [r.q[0], r.q.at(-1)]) G.disc(...e, r.w / 2, k);
   }
   layer=12;
-  G.poly([[-39, -322], [2, -328.5], [4, -297], [-37, -291]], [], 0, C('#a9a39a')); // Boden der Bahnhofshalle
+  vorplatz(G, C, col); // Bahnhofsvorplatz und Platz am Jute-Center
 
   for (const r of roads) if (r.n === 'Lange Straße' && r.c === 5) G.strip(r.q, .55, col.dark);
   // --- Straßengraph
@@ -451,7 +454,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     W.chunks.push({x:center.x,z:center.z,o:m,pad:radius+25});
     surfaces.delete(key);
   }
-  W.photos = []; for (const a of [0, 1]) for (const b of [0, 1]) { const w = (luft.x1 - luft.x0) / 2, h = (luft.z1 - luft.z0) / 2, g = new THREE.PlaneGeometry(w, h, 100, 100).rotateX(-Math.PI / 2).translate(luft.x0 + w * (a + .5), 0, luft.z0 + h * (b + .5)), m = gm.clone(); m.defaultAttributeValues=gm.defaultAttributeValues; m.onBeforeCompile = gm.onBeforeCompile; m.vertexColors = false; const t = new THREE.TextureLoader().load(`luft_${a}${b}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; lay(g, m, -12); }
+  W.photos = []; for (const a of [0, 1]) for (const b of [0, 1]) { const w = (luft.x1 - luft.x0) / 2, h = (luft.z1 - luft.z0) / 2, g = new THREE.PlaneGeometry(w, h, mobile ? 48 : 100, mobile ? 48 : 100).rotateX(-Math.PI / 2).translate(luft.x0 + w * (a + .5), 0, luft.z0 + h * (b + .5)), m = gm.clone(); m.defaultAttributeValues=gm.defaultAttributeValues; m.onBeforeCompile = gm.onBeforeCompile; m.vertexColors = false; const t = new THREE.TextureLoader().load(`luft_${a}${b}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; lay(g, m, -12); }
 
   // --- Häuser
   W.night = { value: 0 }; W.wallMat = wallMaterial(W.night);
@@ -465,7 +468,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   const rp = a => a[rnd() * a.length | 0], ch = new Map();
   const chunk = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = ch.get(k); if (!c) ch.set(k, c = { list: [], x: (Math.floor(x / CH) + .5) * CH, z: (Math.floor(z / CH) + .5) * CH }); return c; };
   const detail=frontage(W,scene,mobile);
-  const bl = by('b'); W.count = bl.length; const RH = bl.filter(b => b.f === 'c9beac');
+  const bl = by('b').filter(b => !ersetzt(b) && !juteErsetzt(b)); W.count = bl.length; const RH = bl.filter(b => b.f === 'c9beac');
   for (const b of RH) { b.c = '9c5233'; const n = b.r.length; b.r = b.r.filter(R => !(R[0].filter((v, i) => i % 3 === 2).every(h => h > 143 && h < 149))); if (b.r.length < n) { // Westpavillon: Walmdach nach Luftfoto statt Flachdach
     const A = [-1547, 2387, 109], D = [-1466, 2443, 109], E = [-1386, 2329, 109], F = [-1465, 2272, 109], M = [-1481, 2372, 190], N = [-1390, 2258, 195]; for (const P of [[A, D, M], [D, E, N, M], [A, M, N, F]]) b.r.push([P.flatMap(p => [p[0] - b.o[0], p[1] - b.o[1], p[2]])]); } }
   const Q = by('q').map(r => ({ p: pts(r.p), w: r.w }));
@@ -490,7 +493,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
       for (const t of f) { const [A, B, D] = t.map(i => all[i]).map(p => [p[0], p[2], p[1]]); k.w.up(A, B, D, rc); if (b.s) { const l = [A, B, D].map(p => [p[0], p[1] - .3, p[2]]); ((l[1][2] - l[0][2]) * (l[2][0] - l[0][0]) - (l[1][0] - l[0][0]) * (l[2][2] - l[0][2])) > 0 ? k.w.tri(l[0], l[2], l[1], rc) : k.w.tri(l[0], l[1], l[2], rc); } }
       R.forEach((r, ri) => { const s = sarea(r) > 0 === !ri ? 1 : -1; let acc = 6;
         for (let i = 0; i < r.length; i++) {
-          const a = r[i], d = r[(i + 1) % r.length]; if (E.has(ek(d, a)) || E.get(ek(a, d)) > 1) continue; const dx = d[0] - a[0], dz = d[1] - a[1], l = Math.hypot(dx, dz); if (l < .05) continue; const nx = dz / l * s, nz = -dx / l * s;
+          const a = r[i], d = r[(i + 1) % r.length]; if (E.has(ek(d, a)) || E.get(ek(a, d)) > 1 || juteOhne(b, a, d)) continue; const dx = d[0] - a[0], dz = d[1] - a[1], l = Math.hypot(dx, dz); if (l < .05) continue; const nx = dz / l * s, nz = -dx / l * s;
           let lift = 0; const quad = (B, t0, t1, y0, ya, yb, u0, v0, u1, v1) => { const X = t => a[0] + dx * t + nx * lift, Z = t => a[1] + dz * t + nz * lift, n = B.v(X(t0), y0, Z(t0), nx, 0, nz, wcc, u0, v0); B.v(X(t0), ya, Z(t0), nx, 0, nz, wcc, u0, v1); B.v(X(t1), yb, Z(t1), nx, 0, nz, wcc, u1, v1); B.v(X(t1), y0, Z(t1), nx, 0, nz, wcc, u1, v0); s > 0 ? B.i.push(n, n + 1, n + 2, n, n + 2, n + 3) : B.i.push(n, n + 2, n + 1, n, n + 3, n + 2); };
           let wcc = wc; if (b.s) { wcc = rc; quad(k.w, 0, 1, a[2] - .3, a[2], d[2]); for (; acc < l; acc += 11) { const x = a[0] + dx * acc / l - nx * .8, z = a[1] + dz * acc / l - nz * .8; cube(k.w, x, z, 0, Math.min(a[2], d[2]) - .2, .11, post); } acc -= l; continue; }
           const lo = Math.min(a[2], d[2]); let shop = 0; if (b.k === 2 && l > 2.6 && lo > 3 && Math.abs(a[0]) < 330 && Math.abs(a[1]) < 260) { const mx = (a[0] + d[0]) / 2, mz = (a[1] + d[1]) / 2, f = W.road(mx + nx, mz + nz); if (f && f.d < 11 && SHOPS.has(f.s.n)) { const g = W.road(mx + nx * 3, mz + nz * 3); shop = g && g.d < f.d - .8 ? 1 : 0; } }
@@ -526,15 +529,16 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   };
   // --- Bahn: Damm aus dem Geländemodell, Gleise, Brücken, Bahnsteige
   const S2 = 2.5, hm = new Map(); for (const e of by('e')) e.h.forEach((h, i) => hm.set((e.x + i) * 1e4 + e.z, h / 10));
-  const db = new Buf(), dg = ['#6d7443', '#7c7a4c', '#5f6b3a'].map(C), top = C('#8a8177'); for (const [k, h] of hm) { const z = ((k % 1e4) + 1e4) % 1e4 > 5e3 ? ((k % 1e4) + 1e4) % 1e4 - 1e4 : ((k % 1e4) + 1e4) % 1e4, x = Math.round((k - z) / 1e4), g = (i, j) => hm.get((x + i) * 1e4 + z + j), q = [h, g(1, 0), g(1, 1), g(0, 1)]; if (q.some(v => v === undefined) || !q.some(v => v > 0)) continue; const X = x * S2, Z = z * S2, c = Math.min(...q) > 3.6 && Math.max(...q) - Math.min(...q) < 1 ? top : dg[0].clone().lerp(dg[1], .5 + .5 * Math.sin(X * .11 + Z * .07) * Math.sin(X * .037 - Z * .09)); db.up([X, q[0], Z], [X + S2, q[1], Z], [X + S2, q[2], Z + S2], c); db.up([X, q[0], Z], [X + S2, q[2], Z + S2], [X, q[3], Z + S2], c); }
+  const db = new Buf(), dg = ['#6d7443', '#7c7a4c', '#5f6b3a'].map(C), top = C('#8a8177'); for (const [k, h] of hm) { const z = ((k % 1e4) + 1e4) % 1e4 > 5e3 ? ((k % 1e4) + 1e4) % 1e4 - 1e4 : ((k % 1e4) + 1e4) % 1e4, x = Math.round((k - z) / 1e4), g = (i, j) => { const w = hm.get((x + i) * 1e4 + z + j); return w === undefined ? w : dammHoehe((x + i) * S2, (z + j) * S2, w); }, q = [g(0, 0), g(1, 0), g(1, 1), g(0, 1)]; if (q.some(v => v === undefined) || !q.some(v => v > 0)) continue; const X = x * S2, Z = z * S2; if (imBahnhof(X + S2 / 2, Z + S2 / 2)) continue; const c = Math.min(...q) > 3.6 && Math.max(...q) - Math.min(...q) < 1 ? top : dg[0].clone().lerp(dg[1], .5 + .5 * Math.sin(X * .11 + Z * .07) * Math.sin(X * .037 - Z * .09)); db.up([X, q[0], Z], [X + S2, q[1], Z], [X + S2, q[2], Z + S2], c); db.up([X, q[0], Z], [X + S2, q[2], Z + S2], [X, q[3], Z + S2], c); }
   const con = C('#a7a49c'), steel = C('#5d6a70'), sleeper = C('#6b5f55'); W.rail = null;
   const band = (p, y, w, off, c) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, nx = -(d[1] - a[1]) / l, nz = (d[0] - a[0]) / l, P = (q, o, h) => [q[0] + nx * o, h, q[1] + nz * o]; db.up(P(a, off - w / 2, y[i]), P(d, off - w / 2, y[i + 1]), P(d, off + w / 2, y[i + 1]), c); db.up(P(a, off - w / 2, y[i]), P(d, off + w / 2, y[i + 1]), P(a, off + w / 2, y[i]), c); } };
   const slab = (r, y, t, c, cs) => { if (sarea(r) < 0) r.reverse(); db.poly(r, [], y, c); const V = r.map(p => new THREE.Vector2(p[0], p[1])); for (const f of THREE.ShapeUtils.triangulateShape(V, [])) { const [A, B, D] = f.map(i => [r[i][0], y - t, r[i][1]]); ((B[2] - A[2]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[2] - A[2])) > 0 ? db.tri(A, D, B, cs) : db.tri(A, B, D, cs); } for (let i = 0; i < r.length; i++) { const a = r[i], d = r[(i + 1) % r.length]; db.tri([a[0], y - t, a[1]], [a[0], y, a[1]], [d[0], y, d[1]], cs); db.tri([a[0], y - t, a[1]], [d[0], y, d[1]], [d[0], y - t, d[1]], cs); } };
   for (const t of by('t')) { const p = pts(t.p), y = t.y.map(v => v / 10); band(p, y.map(v => v + .22), 3.1, 0, sleeper); for (const o of [-.72, .72]) band(p, y.map(v => v + .34), .13, o, col.rail);
     for (let i = 0; i < p.length - 1; i++) if (t.d[i] === '1' && y[i] > 2) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, nx = -(d[1] - a[1]) / l * 2.35, nz = (d[0] - a[0]) / l * 2.35; slab([[a[0] - nx, a[1] - nz], [d[0] - nx, d[1] - nz], [d[0] + nx, d[1] + nz], [a[0] + nx, a[1] + nz]], (y[i] + y[i + 1]) / 2 + .18, .95, sleeper, steel); }
     const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; }
-  for (const p of by('p')) slab(pts(p.p), p.y / 10 + .15, p.y > 30 ? 1.5 : .8, C('#b9b5ab'), con);
-  for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
+  const steige = []; for (const p of by('p')) if (p.y > 30) steige.push(pts(p.p)); else slab(pts(p.p), p.y / 10 + .15, .8, C('#b9b5ab'), con);
+  W.bahnhof = bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.jute = jutecenter(W, scene, { Buf, C, height, mobile, bl });
+  for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; if (!imBahnhof((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 1)) W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
   // Zäune und Mauern vor einzelnen Häusern
   for (const f of by('f')) { const p = pts(f.p), h = f.h / 10, c = C('#' + f.c); for (let i = 0; i < p.length - 1; i++) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]), n = f.k ? Math.ceil(l / .3) : Math.ceil(l / .19); for (let j = 0; j <= n; j++) cube(db, a[0] + (d[0] - a[0]) * j / n, a[1] + (d[1] - a[1]) * j / n, 0, h, f.k ? .16 : .05, c); if (!f.k) for (const y of [.3, .75]) for (const s of [1, -1]) { const q = [[a[0], y, a[1]], [a[0], y + .09, a[1]], [d[0], y + .09, d[1]], [d[0], y, d[1]]]; s > 0 ? (db.tri(q[0], q[1], q[2], c), db.tri(q[0], q[2], q[3], c)) : (db.tri(q[0], q[2], q[1], c), db.tri(q[0], q[3], q[2], c)); } W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h }, 1.5); } }
   // Fernmeldeturm an der Mühlenstraße: Standort vermessen, Höhe aus Fotos geschätzt
@@ -542,10 +546,17 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     cy(2.3, 1.7, 0, 72, g); for (const y of [61, 69]) { cy(1.8, 5, y, y + 1.4, d); cy(5, 5, y + 1.4, y + 2.6, g); cy(5, .1, y + 2.6, y + 2.7, d); } cy(.5, .35, 72, 79, d); cy(.2, .1, 79, 86, C('#c8372d')); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832, b = (i + 1) / 10 * 6.2832; W.walls.addSeg({ x1: X + Math.cos(a) * 2.4, z1: Z + Math.sin(a) * 2.4, x2: X + Math.cos(b) * 2.4, z2: Z + Math.sin(b) * 2.4, h: 70 }, 1.5); } }
   // Bemalte Bahnbrücke über der Mühlenstraße, Nordseite, mit Geländer
   { const a = [-361, -255.6], d = [-407, -249.1], l = Math.hypot(d[0] - a[0], d[1] - a[1]), ux = (d[0] - a[0]) / l, uz = (d[1] - a[1]) / l, nx = uz, nz = -ux, sg = nz < 0 ? 1 : -1, P = (t, y, o = 2.6) => [a[0] + ux * t + nx * sg * o, y, a[1] + uz * t + nz * sg * o], both = (p, q, r, c) => { db.tri(p, q, r, c); db.tri(p, r, q, c); }, bar = ['#8fa3ad', '#2c4a7c', '#d9c37a', '#5f86ab', '#8fa3ad', '#d8a93a', '#2c4a7c'].map(C); let t = 0, i = 0; while (t < l) { const w = Math.min([5, 2.6, 4, 3][i % 4], l - t), k = .9; both(P(t, 4.15), P(t + w, 4.15), P(t + w + k, 5.15), bar[i % 7]); both(P(t, 4.15), P(t + w + k, 5.15), P(t + k, 5.15), bar[i % 7]); t += w; i++; } both(P(0, 5.15, 2.75), P(l, 5.15, 2.75), P(l, 5.6, 2.75), con); both(P(0, 5.15, 2.75), P(l, 5.6, 2.75), P(0, 5.6, 2.75), con); for (const y of [6.1, 6.6]) { both(P(0, y), P(l, y), P(l, y + .07), steel); both(P(0, y), P(l, y + .07), P(0, y + .07), steel); } for (let q = 0; q <= l; q += 3) { const p = P(q, 0); cube(db, p[0], p[2], 5.5, 6.65, .04, steel); } }
-  { const m = new THREE.Mesh(db.geo(), W.plainMat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+  for(const cell of teileNetz(db,Buf)){
+    const m=new THREE.Mesh(cell.geo(),W.plainMat);
+    m.castShadow=m.receiveShadow=true;
+    scene.add(m);
+    m.geometry.computeBoundingSphere();
+    const {center,radius}=m.geometry.boundingSphere;
+    W.chunks.push({x:center.x,z:center.z,o:m,pad:radius+12});
+  }
   W.sign = (text, w, h, bg, fg) => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 512, c.height); g.fillStyle = fg; let s = c.height * .66; g.font = `700 ${s}px "Barlow Condensed","Arial Narrow",sans-serif`; const mw = g.measureText(text).width; if (mw > 470) g.font = `700 ${s * 470 / mw}px "Barlow Condensed","Arial Narrow",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, c.height * .54); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const board = (text, w, h, x, y, z, r) => { const m = new THREE.MeshLambertMaterial({ map: W.sign(text, w, h, '#1c4fa0', '#fff'), emissive: 0x1c3f80, emissiveIntensity: .5 }), o = new THREE.Mesh(new THREE.BoxGeometry(w, h, .15), m); o.position.set(x, y, z); o.rotation.y = r; scene.add(o); };
-  board('Bahnhof Delmenhorst', 9, 1, -17, 4.75, -292.4, .14); board('Bahnhof Delmenhorst', 9, 1, -20, 4.7, -329.9, Math.PI + .14); for (const x of [-70, -30, 60]) { board('Delmenhorst', 4, .7, x, 8.2, -311 - (x + 20) * .148, .148); board('Delmenhorst', 4, .7, x, 8.2, -295.5 - (x + 20) * .148, .148); }
+  for (const x of [60]) { board('Delmenhorst', 4, .7, x, 8.2, -311 - (x + 20) * .148, .148); }
   
   extras(W, scene, roads, plaza, laeden, mobile);
   // --- Bäume und Laternen, in Kacheln instanziert
@@ -557,7 +568,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   };
   const cyl = (B, r0, r1, y0, y1, n, c, X = 0, Z = 0) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = (t, r, y) => [X + Math.cos(t) * r, y, Z + Math.sin(t) * r]; B.tri(p(a, r0, y0), p(a, r1, y1), p(b, r1, y1), c); B.tri(p(a, r0, y0), p(b, r1, y1), p(b, r0, y0), c); } };
   const tri3 = (r) => { const a = []; for (let i = 0; i < r.length; i += 3) a.push({ x: r[i] / 10, z: r[i + 1] / 10, h: r[i + 2] / 10, r: rnd() * 6 }); return a; };
-  const tl = by('n').flatMap(r=>tri3(r.p)); W.umgesetzt = 0; const frei = (x, z) => W.roads.at(x, z).every(s => { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, k = clamp(((x - s.x1) * dx + (z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - s.x1 - dx * k, z - s.z1 - dz * k) > s.w / 2 + .8; }); for (const t of tl) { t.s = t.h / 6.7;
+  const tl = by('n').flatMap(r=>tri3(r.p)).filter(t => !ohneBaum(t.x, t.z) && !imBahnhof(t.x, t.z, 1)); W.umgesetzt = 0; const frei = (x, z) => W.roads.at(x, z).every(s => { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, k = clamp(((x - s.x1) * dx + (z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - s.x1 - dx * k, z - s.z1 - dz * k) > s.w / 2 + .8; }); for (const t of tl) { t.s = t.h / 6.7;
     // Bachbreiten sind geschätzt: Stämme im Wasser rücken ans nächste Ufer
     if (W.nass(t.x, t.z)) { const x0 = t.x, z0 = t.z; ufer: for (let d = 1; d < 9; d += .75) for (let i = 0; i < 12; i++) { const x = x0 + Math.cos(i * .5236) * d, z = z0 + Math.sin(i * .5236) * d; if (!W.nass(x, z) && !W.nass(x + Math.cos(i * .5236) * .7, z + Math.sin(i * .5236) * .7) && frei(x, z)) { t.x = x; t.z = z; t.u = 1; W.umgesetzt++; break ufer; } } } }
   for (const t of tl) W.trees.add(t.x, t.z, t);
@@ -599,11 +610,11 @@ function attachQueries(W) {
   W.inWater = (x, z) => { for (const w of W.water) if (x>=w.left && x<=w.right && z>=w.top && z<=w.bottom && inPoly(w.o, x, z) && !w.h.some(h => inPoly(h, x, z))) { const r = W.road(x, z); return !r || r.d > .8; } return false; };
   // Kreis gegen Wände und Bäume; ruft hit(nx,nz) für jede Berührung
   W.push = (o, r, hit, y = 0) => {
-    for (const s of W.walls.at(o.x, o.z)) { if (s.h < y) continue; const dx = s.x2 - s.x1, dz = s.z2 - s.z1, t = clamp(((o.x - s.x1) * dx + (o.z - s.z1) * dz) / (dx * dx + dz * dz), 0, 1), ex = o.x - s.x1 - dx * t, ez = o.z - s.z1 - dz * t, d = Math.hypot(ex, ez); if (d < r && d > 1e-4) { const nx = ex / d, nz = ez / d; o.x += nx * (r - d); o.z += nz * (r - d); hit && hit(nx, nz); } }
+    for (const s of W.walls.at(o.x, o.z)) { if (s.h < y || s.y0 > y) continue; const dx = s.x2 - s.x1, dz = s.z2 - s.z1, t = clamp(((o.x - s.x1) * dx + (o.z - s.z1) * dz) / (dx * dx + dz * dz), 0, 1), ex = o.x - s.x1 - dx * t, ez = o.z - s.z1 - dz * t, d = Math.hypot(ex, ez); if (d < r && d > 1e-4) { const nx = ex / d, nz = ez / d; o.x += nx * (r - d); o.z += nz * (r - d); hit && hit(nx, nz); } }
     const g = Math.floor(o.x / CELL), h = Math.floor(o.z / CELL); for (const [i, j] of [[g, h], [Math.floor((o.x + 1.5) / CELL), h], [g, Math.floor((o.z + 1.5) / CELL)]].filter((c, n) => !n || c[0] !== g || c[1] !== h)) for (const t of W.trees.at((i + .5) * CELL, (j + .5) * CELL)) { const ex = o.x - t.x, ez = o.z - t.z, d = Math.hypot(ex, ez), R = r + .25; if (d < R && d > 1e-4) { const nx = ex / d, nz = ez / d; o.x += nx * (R - d); o.z += nz * (R - d); hit && hit(nx, nz); } }
   };
   // Sichtlinie: Anteil 0..1 bis zur ersten Wand, die höher als y ist
-  W.ray = (x0, z0, x1, z1, y) => { let best = 1; const seen = new Set(), n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 12) + 1; for (let i = 0; i <= n; i++) for (const s of W.walls.at(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) { if (s.h < y || seen.has(s)) continue; seen.add(s); const rx = x1 - x0, rz = z1 - z0, sx = s.x2 - s.x1, sz = s.z2 - s.z1, q = rx * sz - rz * sx; if (Math.abs(q) < 1e-6) continue; const t = ((s.x1 - x0) * sz - (s.z1 - z0) * sx) / q, u = ((s.x1 - x0) * rz - (s.z1 - z0) * rx) / q; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; } return best; };
+  W.ray = (x0, z0, x1, z1, y) => { let best = 1; const seen = new Set(), n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 12) + 1; for (let i = 0; i <= n; i++) for (const s of W.walls.at(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) { if (s.h < y || s.y0 > y || seen.has(s)) continue; seen.add(s); const rx = x1 - x0, rz = z1 - z0, sx = s.x2 - s.x1, sz = s.z2 - s.z1, q = rx * sz - rz * sx; if (Math.abs(q) < 1e-6) continue; const t = ((s.x1 - x0) * sz - (s.z1 - z0) * sx) / q, u = ((s.x1 - x0) * rz - (s.z1 - z0) * rx) / q; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; } return best; };
   W.nearest = (x, z, list = W.main) => { let b = list[0], d = 1e18; for (const i of list) { const n = W.nodes[i], e = (n.x - x) ** 2 + (n.z - z) ** 2; if (e < d) { d = e; b = i; } } return b; };
   // Navi: A* auf dem Straßennetz
   W.route = (from, to, adj = W.adj, maxC = 4) => {
