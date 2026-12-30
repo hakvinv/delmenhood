@@ -16,7 +16,7 @@ const TASTE = { Space: 'Leertaste', Enter: 'Enter' }, taste = c => !c ? '' : TAS
 class Schluss extends Error { }
 
 function oberflaeche(A) {
-  const css = el('link', '', document.head); css.rel = 'stylesheet'; css.href = 'alltag.css';
+  const css = el('link', '', document.head); css.rel = 'stylesheet'; css.href = 'alltag.css' + (window.STAND?.['alltag.css'] ? '?v=' + window.STAND['alltag.css'] : '');
   const W = el('div', '', document.body); W.id = 'al'; W.hidden = true;
   W.innerHTML = '<div class="al-lid" hidden><i></i><i></i></div><div class="al-kopf"><div class="al-uhr">--:--</div><div class="al-titel"><b></b><span></span></div><button class="al-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div><div class="al-zeit" hidden><i></i><span></span></div><div class="al-ampel" hidden><i></i><span></span></div><div class="al-patzer" hidden></div><div class="al-bon" hidden></div><div class="al-sag" hidden></div><div class="al-treffer" hidden></div><div class="al-fuss"><div class="al-balken" hidden><i class="ziel"></i><i class="zeiger"></i></div><div class="al-extra" hidden></div><p class="al-frage" hidden></p><div class="al-knopf"></div></div><div class="al-karte" hidden></div>';
   const q = s => W.querySelector(s), z = (e, v) => { if (e.hidden === v) e.hidden = !v; }, U = { W, tasten: new Map(), off: 0 }; let sagT = 0, trT = 0;
