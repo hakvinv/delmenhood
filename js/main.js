@@ -60,7 +60,7 @@ function daylight() {
   const day = h > 5.6 && h < 21.2, p = day ? (h - 5.6) / 15.6 : ((h + 24 - 21.2) % 24) / 8.4; sunV.set(-Math.cos(p * Math.PI) * -1, Math.max(.16, Math.sin(p * Math.PI) * .80), .58).normalize(); sunV.x *= -1; u.s.value.copy(sunV); u.g.value.copy(sun.color).multiplyScalar(day ? 1 : .25);
   hemi.color.copy(u.a.value).lerp(c1.set('#ffffff'), .5 + .24 * (1 - night)); hemi.groundColor.copy(u.b.value).lerp(c1.set('#8f98a8'), .6).multiplyScalar(.75); scene.fog.color.copy(u.b.value); scene.fog.far = far; scene.fog.near = far * .075;
   extra?.light(night);
-  if (W) { W.laeden.night(night); W.maerkte?.nacht(night); W.neubau?.nacht(night); W.night.value = night; W.glowMat.opacity = night * .62; W.lampMat.color.set(night > .3 ? 0xffd9a0 : 0x8a8a85); for (const g of W.glows) g.visible = g.visible && night > .05; }
+  if (W) { W.laeden.night(night); W.maerkte?.nacht(night); W.neubau?.nacht(night); W.treff?.nacht(night); W.night.value = night; W.glowMat.opacity = night * .62; W.lampMat.color.set(night > .3 ? 0xffd9a0 : 0x8a8a85); for (const g of W.glows) g.visible = g.visible && night > .05; }
 }
 // Auflösung passt sich an, bevor eine ganze Grafikstufe wegfällt: rs = Anteil der vollen Schärfe
 let rs = 1, rAvg = .0167, rT = 0, rUp = 0, rTry = 0; const schaerfe = () => ren.setPixelRatio(Math.max(.75, Math.min(devicePixelRatio, (touch ? [1, 1.25, 1.75] : [1, 1.5, 2])[G.q]) * (G.q0 === undefined ? rs : 1)));

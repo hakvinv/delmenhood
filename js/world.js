@@ -14,6 +14,7 @@ import { hotspots, hotspotBoden, kreuzungsBoden, belagKarte, neuKarte } from './
 import { marktPlan, maerkte } from './maerkte.js';
 import { parkautos } from './parkplatz.js';
 import { neubau } from './neubau.js';
+import { treffPlan, treffBoden, treffpunkte } from './treffpunkte.js';
 import { merge } from './models.js';
 import { traffic } from "./traffic.js";
 import { landmarks } from "./landmarks.js";
@@ -291,7 +292,7 @@ function extras(W, scene, roads, plaza, laeden, mobile) {
 export function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
 
 export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moebel = {}, spans = [], hot = null) {
-  if (hot?.bn) data = data.concat(hot.bn); laeden = laedenNeu(marktPlan(laeden, hot, data)); const plan = ladenPlan(laeden);
+  if (hot?.bn) data = data.concat(hot.bn); if (hot) ({ laeden, data } = treffPlan(laeden, hot, data)); laeden = laedenNeu(marktPlan(laeden, hot, data)); const plan = ladenPlan(laeden);
   const first=scene.children.length;
   const W = { height, walls: new Grid(), roads: new Grid(), trees: new Grid(), nodes: [], adj: [], walk: [], land: {}, water: [], chunks: [], polys: data };
   attachQueries(W); W.nearRoad = (x, z) => { const r = W.road(x, z); return r && r.s.c <= 4 && r.d < .6; };
@@ -366,7 +367,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     const k = r.cycle ? col.klink : c === 6 ? col.foot : r.k ? pflaster[hot?.kl?.[r.n] ?? 1] : c === 5 ? col.ped : c >= 3 ? col.side : col.asph; G.strip(r.q, r.w, k); for (const e of [r.q[0], r.q.at(-1)]) G.disc(...e, r.w / 2, k);
   }
   layer=12;
-  if (hot) hotspotBoden(G, C, col, hot);
+  if (hot) { hotspotBoden(G, C, col, hot); treffBoden(G, C, col, hot); }
   vorplatz(G, C, col); // Bahnhofsvorplatz und Platz am Jute-Center
 
   for (const r of painted) if (r.n === 'Lange Straße' && r.c === 5) G.strip(r.q, .55, col.dark);
@@ -594,7 +595,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; }
   const steige = []; for (const p of by('p')) if (p.y > 30) steige.push(pts(p.p)); else slab(pts(p.p), p.y / 10 + .15, .8, C('#b9b5ab'), con);
   W.bahnhof = bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.jute = jutecenter(W, scene, { Buf, C, height, mobile, bl });
-  if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); }
+  if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); W.treff = treffpunkte(W, scene, { Buf, C, height, mobile, H: hot }); }
   for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; if (!imBahnhof((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 1)) W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
   // Zäune und Mauern vor einzelnen Häusern
   for (const f of by('f')) { const p = pts(f.p), h = f.h / 10, c = C('#' + f.c); for (let i = 0; i < p.length - 1; i++) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]), n = f.k ? Math.ceil(l / .3) : Math.ceil(l / .19); for (let j = 0; j <= n; j++) cube(db, a[0] + (d[0] - a[0]) * j / n, a[1] + (d[1] - a[1]) * j / n, 0, h, f.k ? .16 : .05, c); if (!f.k) for (const y of [.3, .75]) for (const s of [1, -1]) { const q = [[a[0], y, a[1]], [a[0], y + .09, a[1]], [d[0], y + .09, d[1]], [d[0], y, d[1]]]; s > 0 ? (db.tri(q[0], q[1], q[2], c), db.tri(q[0], q[2], q[3], c)) : (db.tri(q[0], q[2], q[1], c), db.tri(q[0], q[3], q[2], c)); } W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h }, 1.5); } }
