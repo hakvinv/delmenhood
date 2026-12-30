@@ -41,7 +41,17 @@ export function laubMat(o, SNOW, NOISE, art = 'laub') {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;varying vec3 vB;uniform float uSnow,uJ,uMe;uniform vec2 uRes;' + NOISE).replace('#include <clipping_planes_fragment>', art === 'fern' ? '#include <clipping_planes_fragment>' : FREI)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (art === 'stamm' ? `{float px=max(length(dFdx(vB)),length(dFdy(vB))),a=atan(vB.z,vB.x),fd=1.-smoothstep(.01,.05,px);float r=ns(vec2(a*7.,vB.y*2.3))*.6+ns(vec2(a*15.,vB.y*6.))*.4;diffuseColor.rgb*=mix(.92,.55+.85*r,fd);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.13,.045),.35*smoothstep(.55,.9,ns(vec2(a*2.,vB.y*1.4)+3.))*smoothstep(1.8,.2,vB.y));}` : '') + SCHNEE)
       .replace('#include <normal_fragment_begin>', art === 'stamm' ? '#include <normal_fragment_begin>' : 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
-    if (art !== 'stamm') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse+=reflectedLight.directDiffuse*.0+diffuseColor.rgb*reflectedLight.indirectDiffuse/(diffuseColor.rgb+.02)*.10*diffuseColor.rgb*vec3(1.2,1.25,.5);');
+    // Dünne Blätter im Gegenlicht. directLight enthält hier bereits
+    // den Schatten der letzten (einzigen) gerichteten Lichtquelle.
+    if (art !== 'stamm') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `
+      #include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        float forwardLight=max(dot(normalize(-vViewPosition),directLight.direction),0.);
+        float backLight=max(dot(-normal,directLight.direction),0.);
+        float scatter=(.045+.32*pow(forwardLight,4.))*(.32+.68*backLight);
+        reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*
+          vec3(1.35,1.18,.38)*scatter*(1.-uSnow);
+      #endif`);
   }; return m;
 }
 export function makeBaeume(tl, inst, mobile, SNOW, NOISE) {

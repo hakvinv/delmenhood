@@ -4,6 +4,7 @@ export function safeSpeed(car, cars, pedestrians, me, speed, wanted, wet) {
   const decel=3.3-wet*.9, headway=1.28+wet*.52;
   let result=wanted;
   function obstacle(o, length, clearance, velocity){
+    if(Math.abs((o.lift||0)-(car.lift||0))>2.3 && o.deck!==car.deck)return;
     const dx=o.x-car.x,dz=o.z-car.z;
     const ahead=dx*x+dz*z;
     if(ahead<=0 || ahead>95 || Math.abs(dz*x-dx*z)>clearance)return;
@@ -27,7 +28,7 @@ export function safeSpeed(car, cars, pedestrians, me, speed, wanted, wet) {
 // Angebotsverkehr auf der befahrenen Hauptachse aus gerichteten OSM-Kanten.
 // Gegenverkehr nur bei passender Fahrtrichtung. Keine Wende auf Einbahnstraßen.
 export function corridor(W,me,cars,radius,initial){
-  const here=W.road(me.x,me.z)?.s;
+  const here=W.road(me.x,me.z,me)?.s;
   if(!here || here.c>1 || !here.n)return;
   const yaw=me.car?.yaw??me.yaw;
   const fx=Math.sin(yaw),fz=Math.cos(yaw);

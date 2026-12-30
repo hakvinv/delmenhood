@@ -31,7 +31,10 @@ export function driverCamera(cam,c,dt,look){
   const height=c.type==='bus'?2.16:c.type==='bulli'?1.86:c.type==='sport'?1.12:1.32;
   const nose=c.type==='bus'?4.1:c.type==='bulli'?1.18:.25;
   cam.position.set(c.x+dx*nose+dz*.34,height+c.pit*.35,c.z+dz*nose-dx*.34);
-  const down=.06-(c.grade||0)*Math.cos(a-c.yaw)*.82+Math.max(-.38,Math.min(.4,look.pitch-.24))*.44;
+  // Blick zum Horizont teilweise stabilisieren. Ein starr parallel zur
+  // Straße ausgerichtetes Auge lässt Bergabfahrten wie Ebenen aussehen.
+  c.eyeGrade=(c.eyeGrade??c.grade??0)+((c.grade||0)-(c.eyeGrade??c.grade??0))*(1-Math.exp(-dt*5));
+  const down=.06-c.eyeGrade*Math.cos(a-c.yaw)*.36+Math.max(-.38,Math.min(.4,look.pitch-.24))*.44;
   cam.lookAt(cam.position.x+Math.sin(a),cam.position.y-down,cam.position.z+Math.cos(a));
   cam.rotateX(-c.pit*.47);
   cam.rotateZ(-c.roll*.32+(c.bank||0)*.62);
