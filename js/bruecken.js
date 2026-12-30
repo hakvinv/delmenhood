@@ -17,14 +17,53 @@ export function groundRoads(roads,spans){
       d-=l;q.shift();
     }
   }
+  // Brücke mitten in einem langen Straßenstück (A 28): Die Fahrbahn unter dem Bauwerk fällt weg, sonst liegt sie ein zweites Mal auf dem Boden.
+  const cuts=new Map();
+  for(const s of spans)if(s.high && s.partial){
+    const r=roads[s.id],p=s.points,end=p.at(-1),room=d=>r.fast?Math.min(17,Math.max(0,d-1)):0;
+    const at=d=>{
+      for(let i=1;i<p.length;i++)if(p[i][3]>=d){const t=Math.max(0,(d-p[i-1][3])/((p[i][3]-p[i-1][3])||1));return [p[i-1][0]+(p[i][0]-p[i-1][0])*t,p[i-1][1]+(p[i][1]-p[i-1][1])*t]}
+      return [end[0],end[1]];
+    };
+    if(!cuts.has(r))cuts.set(r,[]);
+    cuts.get(r).push([at(-room(-p[0][3])),at(s.length+room(end[3]-s.length))]);
+  }
+  function along(q,[x,z]){
+    let best=Infinity,at=0,run=0;
+    for(let i=1;i<q.length;i++){
+      const dx=q[i][0]-q[i-1][0],dz=q[i][1]-q[i-1][1],l=Math.hypot(dx,dz)||1,t=Math.max(0,Math.min(1,((x-q[i-1][0])*dx+(z-q[i-1][1])*dz)/(l*l)));
+      const d=Math.hypot(q[i-1][0]+dx*t-x,q[i-1][1]+dz*t-z);
+      if(d<best){best=d;at=run+l*t}
+      run+=l;
+    }
+    return at;
+  }
+  function piece(q,from,to){
+    const out=[];let run=0;
+    for(let i=1;i<q.length;i++){
+      const [x,z]=q[i-1],dx=q[i][0]-x,dz=q[i][1]-z,l=Math.hypot(dx,dz),a=Math.max(from,run),b=Math.min(to,run+l);
+      if(b>a){if(!out.length)out.push([x+dx*(a-run)/l,z+dz*(a-run)/l]);out.push([x+dx*(b-run)/l,z+dz*(b-run)/l])}
+      run+=l;
+    }
+    return out;
+  }
+  const split=(r,c)=>{
+    const out=[];let from=0;
+    for(const [a,b] of [...c.map(([A,B])=>[along(r.q,A),along(r.q,B)].sort((x,y)=>x-y)).sort((x,y)=>x[0]-y[0]),[Infinity,Infinity]]){
+      const q=piece(r.q,from,a);from=Math.max(from,b);
+      if(q.length>1)out.push({...r,q,p:q.flat().map(n=>Math.round(n*10))});
+    }
+    return out;
+  };
   const painted=[];
   for(const r of roads){
     if(r.bridge)continue;
     const a=ends.get(r.q[0].join()),b=ends.get(r.q.at(-1).join());
-    if(!r.fast || !(a||b)){painted.push(r);continue}
+    const c=cuts.get(r);
+    if(!r.fast || !(a||b)){c?painted.push(...split(r,c)):painted.push(r);continue}
     const q=r.q.slice();
     trim(q,a);trim(q.reverse(),b);q.reverse();
-    if(q.length>1)painted.push({...r,q,p:q.flat().map(n=>Math.round(n*10))});
+    if(q.length>1){const o={...r,q,p:q.flat().map(n=>Math.round(n*10))};c?painted.push(...split(o,c)):painted.push(o)}
   }
   return painted;
 }

@@ -12,6 +12,7 @@ import { makeStory } from './story.js';
 import { makeExtra } from './extra.js';
 import { makeRuhe } from './ruhe.js';
 import { makeLeben } from './leben.js';
+import { makeAlltag } from './alltag.js';
 let story = null, extra = null, ruhe = null, leben = null;
 
 const $ = s => document.querySelector(s), R = Math.random, hyp = Math.hypot;
@@ -60,7 +61,7 @@ function daylight() {
   const day = h > 5.6 && h < 21.2, p = day ? (h - 5.6) / 15.6 : ((h + 24 - 21.2) % 24) / 8.4; sunV.set(-Math.cos(p * Math.PI) * -1, Math.max(.16, Math.sin(p * Math.PI) * .80), .58).normalize(); sunV.x *= -1; u.s.value.copy(sunV); u.g.value.copy(sun.color).multiplyScalar(day ? 1 : .25);
   hemi.color.copy(u.a.value).lerp(c1.set('#ffffff'), .5 + .24 * (1 - night)); hemi.groundColor.copy(u.b.value).lerp(c1.set('#8f98a8'), .6).multiplyScalar(.75); scene.fog.color.copy(u.b.value); scene.fog.far = far; scene.fog.near = far * .075;
   extra?.light(night);
-  if (W) { W.laeden.night(night); W.maerkte?.nacht(night); W.neubau?.nacht(night); W.treff?.nacht(night); W.night.value = night; W.glowMat.opacity = night * .62; W.lampMat.color.set(night > .3 ? 0xffd9a0 : 0x8a8a85); for (const g of W.glows) g.visible = g.visible && night > .05; }
+  if (W) { W.laeden.night(night); W.maerkte?.nacht(night); W.autohaus?.nacht(night); W.wegweiser?.nacht(night); W.wache?.nacht(night); W.neubau?.nacht(night); W.treff?.nacht(night); W.night.value = night; W.glowMat.opacity = night * .62; W.lampMat.color.set(night > .3 ? 0xffd9a0 : 0x8a8a85); for (const g of W.glows) g.visible = g.visible && night > .05; }
 }
 // Auflösung passt sich an, bevor eine ganze Grafikstufe wegfällt: rs = Anteil der vollen Schärfe
 let rs = 1, rAvg = .0167, rT = 0, rUp = 0, rTry = 0; const schaerfe = () => ren.setPixelRatio(Math.max(.75, Math.min(devicePixelRatio, (touch ? [1, 1.25, 1.75] : [1, 1.5, 2])[G.q]) * (G.q0 === undefined ? rs : 1)));
@@ -246,7 +247,7 @@ function place(x, z) { const n = W.nodes[W.nearest(x, z)], r = W.adj[W.nearest(x
 // ---------- Spielfigur
 function nearCar() { let b = null, d = 3.6; for (const c of cars) { const [fx, fz] = fwd(c), dx = me.x - c.x, dz = me.z - c.z, l = clamp(dx * fx + dz * fz, -c.S.l / 2, c.S.l / 2), e = hyp(dx - fx * l, dz - fz * l); if (e < d && c.hp > 0 && Math.abs(c.lift-(me.lift||0))<2.3) { d = e; b = c; } } return b || (W.parkautos?.nah(me.x, me.z, me.lift || 0) ?? null); }
 function enter(c) {
-  if (c.geparkt) { W.parkautos.nimm(c); c = addCar(c.type, c.x, c.z, c.yaw, { color: c.color }); }
+  if (c.geparkt) { W.parkautos.nimm(c); c = addCar(c.type, c.x, c.z, c.yaw, { color: c.color }); if (c.type === 'polizei') crime(3, 'Streifenwagen geklaut', 0); }
   limiter=0;tipT=0;show('#tip',false);
   if (c.driver === 'ai' || c.driver === 'cop') { const [fx, fz] = fwd(c), i = W.nearest(c.x, c.z), p = addPed(c.x, c.z, i); p.x = c.x + fz * 2; p.z = c.z - fx * 2; p.run = 9; crime(c.driver === 'cop' ? 3 : 1, c.driver === 'cop' ? 'Streifenwagen geklaut' : 'Auto geklaut', 0); }
   c.type === 'rad' ? snd.bike() : snd.door(false); if (c.spot) { c.spot.used = 0; c.spot = null; } c.driver = 'me'; c.pt = null; c.stuck = 0; me.car = c; me.fig.visible = c.type === 'rad'; look.idle = 9; text('#sub', c.S.name); if (!G.tipC) { G.tipC = 1; tip(touch ? 'Links lenken, rechts Gas und Bremse. „Drift“ zieht die Handbremse.' : 'C Fahrerblick · L Begrenzer · W/S Gas und Bremse, A/D lenken, Leertaste Handbremse, E aussteigen.', 6); }
@@ -265,7 +266,7 @@ const act = {
     limiter=limiter ? 0 : (W.road(me.x,me.z,me)?.s.limit || Math.max(10,Math.round(speed(me.car)*.36)*10));
     tip(limiter?'Begrenzer auf '+limiter+' km/h':'Begrenzer aus',1.8);
   },
-  use() { if (G.state === 'talk') return story.adv(); if (G.state !== 'play') return; if (ruhe?.busy) { const q = ruhe.nearBy(); if (q) return q[1](); ruhe.ende(); } if (me.car) leave(); else if (me.down <= 0) { const n = story.nearBy(), c = nearCar(), x = extra.nearBy(); if (n) n[1](); else if (c) enter(c); else if (x) x[1](); } }, horn() { if (me.car && G.state === 'play') { me.car.type === 'rad' ? snd.bike() : snd.horn(); for (const p of peds) if (hyp(p.x - me.x, p.z - me.z) < 18) p.run = 3; } }, radio() {
+  use() { if (alltag?.steht) return; if (G.state === 'talk') return story.adv(); if (G.state !== 'play') return; if (ruhe?.busy) { const q = ruhe.nearBy(); if (q) return q[1](); ruhe.ende(); } if (me.car) leave(); else if (me.down <= 0) { const n = story.nearBy(), c = nearCar(), x = extra.nearBy(); if (n) n[1](); else if (c) enter(c); else if (x) x[1](); } }, horn() { if (me.car && G.state === 'play') { me.car.type === 'rad' ? snd.bike() : snd.horn(); for (const p of peds) if (hyp(p.x - me.x, p.z - me.z) < 18) p.run = 3; } }, radio() {
     if (G.state !== 'play') return;
     if (store.mus === false) return tip('Musik ist in der Pause ausgeschaltet.', 2);
     store.station = snd.nextStation();
@@ -277,7 +278,7 @@ const act = {
   map() { if (G.state === 'play') { G.state = 'map'; show('#map', true); snd.pause(true); view = { x: me.x, z: me.z, s: Math.max(innerWidth, innerHeight) / 1500 }; drawMap(); } else if (G.state === 'map') { G.state = 'play'; show('#map', false); snd.pause(false); } },
 };
 let stepD = 0, wetO = false; function stepMe(dt) {
-  if (G.state !== 'talk' && ruhe?.step(dt)) return; me.safe = Math.max(0, me.safe - dt); if (G.state === 'talk') { me.safe = Math.max(me.safe, .5); me.v = 0; animFigure(me.fig, 0, dt); if (me.car) { me.car.thr = 0; me.car.brk = +(me.car.f > .5); me.car.steer = 0; } return; } if (G.hp < 100 && G.t - (G.hurtT || 0) > 6) G.hp = Math.min(100, G.hp + dt * 5); const kx = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), ky = (keys.KeyW || keys.ArrowUp || 0) - (keys.KeyS || keys.ArrowDown || 0);
+  if (alltag?.steht) { me.v = 0; return; } if (G.state !== 'talk' && ruhe?.step(dt)) return; me.safe = Math.max(0, me.safe - dt); if (G.state === 'talk') { me.safe = Math.max(me.safe, .5); me.v = 0; animFigure(me.fig, 0, dt); if (me.car) { me.car.thr = 0; me.car.brk = +(me.car.f > .5); me.car.steer = 0; } return; } if (G.hp < 100 && G.t - (G.hurtT || 0) > 6) G.hp = Math.min(100, G.hp + dt * 5); const kx = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), ky = (keys.KeyW || keys.ArrowUp || 0) - (keys.KeyS || keys.ArrowDown || 0);
   if (me.car) {
     const c = me.car, want = clamp(kx + inp.x, -1, 1); const returnWheel=want===0 || want*c.steer<0;
     const slew=dt*(returnWheel?5.7:2.55)/(1+speed(c)*.016);
@@ -299,7 +300,7 @@ let hard; const offAsphalt = (x, z) => { hard ||= W.polys.filter(r => r.t === 'a
 
 // ---------- Kamera
 let camP = null, camS = 0; const camL = new THREE.Vector3(); function camera(dt) {
-  const c = me.car, v = c ? speed(c) : me.v; look.idle += dt; if (ruhe?.camera(dt)) return;
+  const c = me.car, v = c ? speed(c) : me.v; look.idle += dt; if (alltag?.camera(dt) || ruhe?.camera(dt)) return;
   if(cockpit && motorCar(c)){
     if(look.idle>.8)look.pitch+=(.24-look.pitch)*Math.min(1,dt*5);
     driverCamera(cam,c,dt,look);cam.position.y+=c.lift;return;
@@ -446,13 +447,13 @@ let places = []; try { places = JSON.parse(localStorage.getItem('delmenhood-orte
 function drawPlaces() { const e = $('#plist'); e.textContent = ''; places.forEach((p, i) => { const d = document.createElement('div'), n = document.createElement('span'), a = document.createElement('button'), b = document.createElement('button'); n.textContent = p.n; a.textContent = 'Hinspringen'; b.textContent = 'Löschen'; a.onclick = () => { if (job) endJob(false, ''); if (me.car) { me.car.driver = null; me.car = null; me.fig.visible = true; } me.x = p.x; me.z = p.z; me.yaw = look.yaw = p.a || 0; me.v = me.y = me.vy = 0; me.safe = 3; G.fresh = 60; camP = null; act.pause(); }; b.onclick = () => { places.splice(i, 1); savePlaces(); }; d.append(n, a, b); e.append(d); }); }
 
 // ---------- Schleife
-const auge = new THREE.Vector3();
+const auge = new THREE.Vector3(); let alltag = null;
 let shadowX, shadowZ;
 let last = 0, fr = 0, slowT = 0, hudT = 0; function world(dt) {
-  G.t += dt; G.hour += dt / 45 * (ruhe?.zeit() ?? 1); stepMe(dt); police(dt); for (const c of cars) { if (c.driver === 'ai') driveAI(c, dt); if (c.driver || speed(c) > .05 || c.nudge) stepCar(c, dt); W.levels.update(c); } carPairs(); if (me.car) { me.lastX=me.x = me.car.x; me.lastZ=me.z = me.car.z; me.lift=me.car.lift; me.deck=me.car.deck; } stepPeds(dt); W.bahnhof.step(dt, [me, ...peds], night); W.jute.step(night); populate(dt); stepPuffs(dt); stepTrain(dt); stepSigns(dt); W.traffic(me.x,me.z,G.t); if (G.state === 'play') stepJobs(dt); story.step(dt); extra.step(dt); leben.step(dt);
+  G.t += dt; G.hour += dt / 45 * (alltag?.zeit() ?? ruhe?.zeit() ?? 1); stepMe(dt); police(dt); for (const c of cars) { if (c.driver === 'ai') driveAI(c, dt); if (c.driver || speed(c) > .05 || c.nudge) stepCar(c, dt); W.levels.update(c); } carPairs(); if (me.car) { me.lastX=me.x = me.car.x; me.lastZ=me.z = me.car.z; me.lift=me.car.lift; me.deck=me.car.deck; } stepPeds(dt); W.bahnhof.step(dt, [me, ...peds], night); W.jute.step(night); populate(dt); stepPuffs(dt); stepTrain(dt); stepSigns(dt); W.traffic(me.x,me.z,G.t); if (G.state === 'play') stepJobs(dt); story.step(dt); extra.step(dt); leben.step(dt); alltag?.step(dt);
 }
 function frame(ts) {
-  requestAnimationFrame(frame); const raw = (ts - last) / 1000, dt = Math.min(.05, raw || .016); last = ts; if (!W || G.state === 'pause' || G.state === 'map') return;
+  requestAnimationFrame(frame); const raw = (ts - last) / 1000, dt = Math.min(.05, raw || .016); last = ts; if (!W || G.state === 'pause' || G.state === 'map') return; if (alltag?.innen) { alltag.bild(dt); return; }
   if (G.state === 'menu') { G.t += dt; const a = G.t * .06 + 2.2, L = W.land['Wasserturm am Rathaus']; me.x = L.x; me.z = L.z; cam.position.set(L.x + Math.cos(a) * 88, 34, L.z + Math.sin(a) * 88); cam.lookAt(L.x, innerWidth < innerHeight ? 14 : 12, L.z); populate(dt); for (const c of cars) if (c.driver === 'ai') { driveAI(c, dt); stepCar(c, dt); W.levels.update(c); } carPairs(); stepPeds(dt); }
   else { const n = ruhe.S.halt ? 0 : dt > .026 ? 2 : 1; for (let i = 0; i < n; i++) world(dt / n); camera(dt); story.camera(); if (G.state === 'out') { G.outT -= dt; if (G.outT <= 0) G.outF(); } hud(dt); }
   for (const c of cars) poseCar(c, dt); W.parkautos?.update(me.car ? me.car.x : me.x, me.car ? me.car.z : me.z); if (fr % 4 === 0) W.stream(me.car ? me.car.x : me.x, me.car ? me.car.z : me.z, far); if (fr++ % 12 === 0) for (const c of W.chunks) { const d = hyp(c.x - cam.position.x, c.z - cam.position.z); c.o.visible = d < Math.min(far + (c.pad ?? 190), c.far || 1e9) && d >= (c.near || 0); } daylight(); sky.position.copy(cam.position);
@@ -465,7 +466,7 @@ function frame(ts) {
     shadowX=gx; shadowZ=gz;
   }
   { const rn = extra?.E?.rain || 0, wx = Math.round(rn * 4); optik.reflect(scene, (G.hour * 1.34 | 0) + '|' + wx, hemi.groundColor, night); hurtF += ((G.hp < 45 ? (45 - G.hp) / 45 : 0) - hurtF) * Math.min(1, dt * 4);
-    stimmung.step(cam.position.x, cam.position.z, look.yaw, night, G.t, dt, G.q); optik.render(scene, () => renderTerrain(ren,scene,cam,sky,W.height,me), { sun: sunV, night, cloud: Math.min(1, rn * 1.5), color: sun.color, t: G.t, hurt: hurtF, wet: W.wet.value, look: ruhe.S.look, spiegel: 1, h: W.height(me.x, me.z), raster(n, w, h) { const l = W.laub; l.uJ.value = n; l.uRes.value.set(w, h); l.uZeit.value = G.t % 600; l.uMe.value = me.car || G.state === 'menu' ? 0 : Math.max(0, cam.position.distanceTo(auge.set(me.x, (me.y || 0) + 1.2, me.z)) - .4); } }); ruhe.nachBild(ren.domElement); }
+    stimmung.step(cam.position.x, cam.position.z, look.yaw, night, G.t, dt, G.q); optik.render(scene, () => renderTerrain(ren,scene,cam,sky,W.height,me), { sun: sunV, night, cloud: Math.min(1, rn * 1.5), color: sun.color, t: G.t, hurt: hurtF, wet: W.wet.value, look: ruhe.S.look, spiegel: 1, h: W.height(me.x, me.z), raster(n, w, h) { const l = W.laub; l.uJ.value = n; l.uRes.value.set(w, h); l.uZeit.value = G.t % 600; l.uMe.value = me.car || G.state === 'menu' ? 0 : Math.max(0, cam.position.distanceTo(auge.set(me.x, (me.y || 0) + 1.2, me.z)) - .4); } }); ruhe.nachBild(ren.domElement); alltag?.nachBild(ren.domElement); }
   if (G.state === 'play' && raw < .5 && G.q0 === undefined) {
     takt(raw); slowT = raw > .036 && rs < .6 ? slowT + raw : Math.max(0, slowT - raw * 1.5);
     if (slowT > (touch ? 2.4 : 5) && G.q > 0) {
@@ -561,6 +562,12 @@ async function boot() {
     $('#district').add(new Option(name,name));
   }
   stimmung = makeStimmung(W, scene, touch); makeTrain(); ruhe = makeRuhe({ leben: () => leben, G, me, cars, scene, cam, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, extra, story, driveAI, enter, motorCar, laneCar, speed, spawnRoad, callCar, endJob, myCar: () => myCar, train: () => train, route: () => way ? route : null, job: () => job, camReset() { camP = null; }, scharf(v) { if (v) { G.q0 = G.q; G.q = 2; quality(); optik.level = 2; W.spiegel.value = 1; } else if (G.q0 !== undefined) { G.q = G.q0; G.q0 = undefined; quality(); } }, cockpit(v) { if (cockpit !== v) act.cockpit(); } }); leben = makeLeben({ G, me, peds, scene, cam, ren, snd, tip, msg, store, save, touch, W, extra, story, pay, night: () => night }); if (!W.hotspots) makeSigns(); drawPlaces();
+  alltag = makeAlltag({ G, me, cars, scene, cam, ren, optik, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, addCar, dropCar, enter, callCar, onRoad, story, extra, ruhe, myCar: () => myCar, places: () => places,
+    heimSetzen(p) { const i = places.findIndex(q => /zuhause|daheim|home/i.test(q.n)); if (i >= 0) places[i] = p; else places.unshift(p); places = places.slice(0, 8); savePlaces(); },
+    ziel(p) { if (p) aim(p); else { target = null; route = null; } }, strecke: () => target && route ? route.len : 0,
+    aussteigen() { if (me.car) { me.car.vx = me.car.vz = me.car.f = 0; cockpit = false; leave(); } me.v = 0; }, camReset() { camP = null; }, schatten() { ren.shadowMap.autoUpdate = true; ren.shadowMap.needsUpdate = true; },
+    beginnen() { if (job) endJob(false, ''); if (ruhe.busy) ruhe.ende(true); G.ruhe = true; G.heat = 0; G.hp = 100; if (story.S) story.S.out = false; }, beenden() { G.ruhe = ruhe.S.on; },
+    loslegen() { show('#start', false); show('#pause', false); show('#hud', true); if (G.state === 'pause') snd.pause(false); G.state = 'play'; }, pauseZu() { show('#pause', false); }, weiter() { if (G.state === 'pause') { G.state = 'play'; snd.pause(false); } } });
   // Wollknäuel: fest verteilt auf Fuß- und Nebenwegen
   const cand = W.nodes.map((n, i) => ({ ...n, i })).filter(n => W.walk[n.i].length && W.walk[n.i].every(e => e.c >= 4) && n.x > W.b.x0 + 40 && n.x < W.b.x1 - 40 && n.z > W.b.z0 + 40 && n.z < W.b.z1 - 40), wg = new THREE.TorusKnotGeometry(.3, .13, 70, 6, 5, 7), wm = new THREE.MeshLambertMaterial({ color: 0xf08bb0, emissive: 0x7a2c4a }); let cur = cand[Math.floor(cand.length * .37)]; for (let k = 0; k < 20 && cur; k++) { const m = new THREE.Mesh(wg, wm); m.position.set(cur.x, 1, cur.z); scene.add(m); wools.push({ id: k, x: cur.x, z: cur.z, m }); let bd = -1, b = null; for (const q of cand) { const d = Math.min(...wools.map(w => hyp(w.x - q.x, w.z - q.z))); if (d > bd) { bd = d; b = q; } } cur = b; }
   text('#facts', `${W.count.toLocaleString('de-DE')} Gebäude. Straßen und Stadtgrenze aus OpenStreetMap (Geofabrik Niedersachsen). Im Kern stammen Gebäude, Gelände und Luftbilder aus LGLN-Daten. Außen sind Dächer, fehlende Höhen und Waldverteilung geschätzt. Im Spiel liegen Straßen weitgehend auf einer Ebene.`);
@@ -612,4 +619,4 @@ $('#padd').onclick = () => { const n = $('#pname').value.trim().slice(0, 24) || 
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') act.pause(); });
 window.claude?.hot?.snapshot?.(() => ({ cash: G.cash, wool: [...G.wool], done: G.done, q: G.q }));
 boot().catch(e => { console.error(e); $('#play').textContent = 'Laden fehlgeschlagen, bitte neu öffnen'; });
-if (location.hostname === 'localhost') window.dbg = { get rs() { return rs; }, get ruhe() { return ruhe; }, get leben() { return leben; }, optik, get stimmung() { return stimmung; }, scene, sun, sunV, G, me, cars, peds, act, get W() { return W; }, look, keys, inp, enter, startJob, world, addCar, cam, ren, get job() { return job; }, get target() { return target; }, get route() { return route; }, get places() { return places; }, get train() { return train; }, get spots() { return spots; }, get story() { return story; }, get extra() { return extra; }, callCar, get myCar() { return myCar; }, endJob, crime, place };
+if (location.hostname === 'localhost') window.dbg = { get rs() { return rs; }, get ruhe() { return ruhe; }, get leben() { return leben; }, optik, get stimmung() { return stimmung; }, scene, sun, sunV, G, me, cars, peds, act, get W() { return W; }, look, keys, inp, enter, startJob, world, addCar, cam, ren, get job() { return job; }, get target() { return target; }, get route() { return route; }, get places() { return places; }, get train() { return train; }, get spots() { return spots; }, get story() { return story; }, get extra() { return extra; }, get alltag() { return alltag; }, callCar, get myCar() { return myCar; }, endJob, crime, place };

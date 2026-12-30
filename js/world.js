@@ -13,6 +13,9 @@ import { ladenPlan, makeLaeden, kante } from './laeden.js';
 import { hotspots, hotspotBoden, kreuzungsBoden, belagKarte, neuKarte } from './hotspots.js';
 import { marktPlan, maerkte } from './maerkte.js';
 import { parkautos } from './parkplatz.js';
+import { autoPlan, autoBoden, autohaeuser } from './autohaus.js';
+import { wegweiser } from './wegweiser.js';
+import { wachePlan, wache } from './wache.js';
 import { neubau } from './neubau.js';
 import { treffPlan, treffBoden, treffpunkte } from './treffpunkte.js';
 import { merge } from './models.js';
@@ -292,7 +295,7 @@ function extras(W, scene, roads, plaza, laeden, mobile) {
 export function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
 
 export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moebel = {}, spans = [], hot = null) {
-  if (hot?.bn) data = data.concat(hot.bn); if (hot) ({ laeden, data } = treffPlan(laeden, hot, data)); laeden = laedenNeu(marktPlan(laeden, hot, data)); const plan = ladenPlan(laeden);
+  if (hot?.bn) data = data.concat(hot.bn); if (hot) ({ laeden, data } = treffPlan(laeden, hot, data)); laeden = autoPlan(laeden, hot, data); wachePlan(hot); laeden = laedenNeu(marktPlan(laeden, hot, data)); const plan = ladenPlan(laeden);
   const first=scene.children.length;
   const W = { height, walls: new Grid(), roads: new Grid(), trees: new Grid(), nodes: [], adj: [], walk: [], land: {}, water: [], chunks: [], polys: data };
   attachQueries(W); W.nearRoad = (x, z) => { const r = W.road(x, z); return r && r.s.c <= 4 && r.d < .6; };
@@ -367,7 +370,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     const k = r.cycle ? col.klink : c === 6 ? col.foot : r.k ? pflaster[hot?.kl?.[r.n] ?? 1] : c === 5 ? col.ped : c >= 3 ? col.side : col.asph; G.strip(r.q, r.w, k); for (const e of [r.q[0], r.q.at(-1)]) G.disc(...e, r.w / 2, k);
   }
   layer=12;
-  if (hot) { hotspotBoden(G, C, col, hot); treffBoden(G, C, col, hot); }
+  if (hot) { autoBoden(G, C, hot); hotspotBoden(G, C, col, hot); treffBoden(G, C, col, hot); }
   vorplatz(G, C, col); // Bahnhofsvorplatz und Platz am Jute-Center
 
   for (const r of painted) if (r.n === 'Lange Straße' && r.c === 5) G.strip(r.q, .55, col.dark);
@@ -558,7 +561,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
             const p0 = q.s[0] / l, p1 = (q.s[0] + q.s[1]) / l, h = Math.min(3, lo - .1), A = (t, o, y) => [a[0] + dx * t + nx * o, y, a[1] + dz * t + nz * o], F2 = (x, y, z) => { k.w.tri(x, y, z, anth); k.w.tri(x, z, y, anth); };
             k.w.K = [kd, st, 1 + auslage(q.k), -1]; lift = .18; quad(k.w, p0, p1, 0, h, h, 0, 0, Math.max(1, Math.round(q.s[1] / 3)), 1); lift = 0; k.w.K = [0, -1, 0, -1];
             for (const t of [p0, p1]) { F2(A(t, 0, 0), A(t, .18, 0), A(t, .18, h)); F2(A(t, 0, 0), A(t, .18, h), A(t, 0, h)); } F2(A(p0, 0, h), A(p1, 0, h), A(p1, .26, h)); F2(A(p0, 0, h), A(p1, .26, h), A(p0, .26, h)); k.w.K = [kd, -1, 0, -1]; }
-          if(!again && !ri) detail.record(a,d,nx,nz,l,lo,st,a===door,b.k,shop||!!LD,base);
+          if(!again && !ri) detail.record(a,d,nx,nz,l,lo,st,a===door,b.k,shop||!!LD,base,gaps(a,d,l));
           const at = t => a[2] + (d[2] - a[2]) * t, G2 = gaps(a, d, l); let t0 = 0; const span = (p, q, y0) => { if (q - p < .002) return; const w = (q - p) * l, win = b.k !== 3 && b.f !== 'c9beac' && w > 1.7 && lo - y0 > 2.3, nu = Math.max(1, Math.round(w / 3)), nv = Math.max(1, Math.round((lo - y0) / 3)); if (win && b.k === 1) { // Kirchen: hohe Bogenfenster, am Turm Schallöffnungen
               const hoch = lo > 17, baender = hoch ? [[lo * .42, lo * .42 + 3], [lo - 6.4, lo - 2.2]] : [[Math.min(2.2, lo * .28), Math.min(lo - .8, 2.2 + lo * .62)]], n = Math.max(1, Math.round(w / (hoch ? 3.6 : 4.4))); let y = y0; for (const [ya, yb] of baender) { quad(k.w, p, q, y, ya, ya); const m = (p + q) / 2, br = hoch ? Math.min(w * .8, n * 2.4) : w - .8, f = br / 2 / l; quad(k.w, p, m - f, ya, yb, yb); quad(k.w, m + f, q, ya, yb, yb); k.w.K = [kd, 4, 0, -1]; quad(k.w, m - f, m + f, ya, yb, yb, 0, 1, n, 2); k.w.K = [kd, -1, 0, -1]; y = yb; } quad(k.w, p, q, y, at(p), at(q));
             } else if (win && tall) { quad(k.w, p, q, y0, at(p), at(q)); const m = (p + q) / 2, f = 1.5 / l; if (w > 5) { const n = Math.max(1, Math.floor(w / 3)), o = n * 1.5 / l; k.w.K = [kd, 1, 0, -1]; lift = .03; quad(k.w, m - o, m + o, .4, 6.4, 6.4, 0, 1, n, 3); for (let y = 12; y < lo - 6; y += 7) quad(k.w, m - f, m + f, y, y + 3, y + 3, 0, 1, 1, 2); lift = 0; k.w.K = [kd, -1, 0, -1]; } } else if (win) { const nd = shop && !y0 ? 1 : 0; k.w.K = [kd, st, nd, !y0 && !shop && a === door && !p ? nu >> 1 : -1]; quad(k.w, p, q, y0, lo, lo, 0, y0 ? 1 : 0, nu, nv + (y0 ? 1 : 0)); k.w.K = [kd, -1, 0, -1]; if (Math.abs(a[2] - d[2]) > .02) quad(k.w, p, q, lo, at(p), at(q)); } else { k.w.K = [kd, b.k === 3 && !y0 && w > 2.4 && w < 7.5 && a === gate ? 11 : -1, 0, -1]; quad(k.w, p, q, y0, b.k === 3 ? lo : at(p), b.k === 3 ? lo : at(q), 0, 0, Math.max(1, Math.round(w / 3)), 1); k.w.K = [kd, -1, 0, -1]; if (b.k === 3 && Math.abs(a[2] - d[2]) > .02) quad(k.w, p, q, lo, at(p), at(q)); } if (!y0) W.walls.addSeg({ x1: a[0] + dx * p, z1: a[1] + dz * p, x2: a[0] + dx * q, z2: a[1] + dz * q, h: Math.max(lo, 1.5) }, 1.5); };
@@ -595,7 +598,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; }
   const steige = []; for (const p of by('p')) if (p.y > 30) steige.push(pts(p.p)); else slab(pts(p.p), p.y / 10 + .15, .8, C('#b9b5ab'), con);
   W.bahnhof = bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.jute = jutecenter(W, scene, { Buf, C, height, mobile, bl });
-  if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); W.treff = treffpunkte(W, scene, { Buf, C, height, mobile, H: hot }); }
+  if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.autohaus = autohaeuser(W, scene, { Buf, C, height, mobile, H: hot }); W.wegweiser = wegweiser(W, scene, { Buf, C, height, mobile, H: hot }); W.wache = wache(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); W.treff = treffpunkte(W, scene, { Buf, C, height, mobile, H: hot }); }
   for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; if (!imBahnhof((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 1)) W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
   // Zäune und Mauern vor einzelnen Häusern
   for (const f of by('f')) { const p = pts(f.p), h = f.h / 10, c = C('#' + f.c); for (let i = 0; i < p.length - 1; i++) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]), n = f.k ? Math.ceil(l / .3) : Math.ceil(l / .19); for (let j = 0; j <= n; j++) cube(db, a[0] + (d[0] - a[0]) * j / n, a[1] + (d[1] - a[1]) * j / n, 0, h, f.k ? .16 : .05, c); if (!f.k) for (const y of [.3, .75]) for (const s of [1, -1]) { const q = [[a[0], y, a[1]], [a[0], y + .09, a[1]], [d[0], y + .09, d[1]], [d[0], y, d[1]]]; s > 0 ? (db.tri(q[0], q[1], q[2], c), db.tri(q[0], q[2], q[3], c)) : (db.tri(q[0], q[2], q[1], c), db.tri(q[0], q[3], q[2], c)); } W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h }, 1.5); } }

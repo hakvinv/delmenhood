@@ -20,7 +20,7 @@ export function frontage(W,scene,mobile){
   shade.castShadow=false;shade.receiveShadow=false;
   const groups=[boxes,bushes,shade];
   const cells=new Map(),yards=lots(W,batch,groups,mobile);
-  function record(a,d,nx,nz,l,lo,style,entry,kind,shop,base){
+  function record(a,d,nx,nz,l,lo,style,entry,kind,shop,base,luecken){
     if(l<2.8 || lo<2.1 || kind===3 || l>85)return;
     const x=(a[0]+d[0])/2,z=(a[1]+d[1])/2;
     // Das Raster der Straßen reicht nur knapp über den Rand. Weiter
@@ -39,7 +39,7 @@ export function frontage(W,scene,mobile){
     const key=Math.floor(x/80)+','+Math.floor(z/80);
     if(!cells.has(key))cells.set(key,[]);
     cells.get(key).push({x,z,ux:(d[0]-a[0])/l,uz:(d[1]-a[1])/l,nx,nz,l,lo,
-      style,entry,shop,kind,pitch:d[2]-a[2],gap,base,street:road.s.n,road:road.s.c});
+      luecken:luecken?.length?luecken:null,style,entry,shop,kind,pitch:d[2]-a[2],gap,base,street:road.s.n,road:road.s.c});
   }
   function draw(face){
     const {x,z,ux,uz,nx,nz,l,lo,style,entry,shop,kind,gap,street,road}=face;
@@ -66,7 +66,7 @@ export function frontage(W,scene,mobile){
       put(0,.08,lo-.26,l,.11,.21,trim);
       put(l*.5-.24,.085,lo*.49,.092,lo*.98,.092,iron);
     }
-    if(!shop){
+    if(!shop && !face.luecken){
       const drop=Math.max(0,face.base-Math.min(W.height(x+ux*l/2,z+uz*l/2),W.height(x-ux*l/2,z-uz*l/2)));
       put(0,.025,.165-drop*.5,l,.33+drop,.10,seed%2?0x756960:0x5d5a55);
     }
@@ -84,6 +84,7 @@ export function frontage(W,scene,mobile){
         for(let i=0;i<cols;i++){
           const u=(i+.5)*bay-l/2;
           if(!j && entry && i===Math.floor(cols/2))continue;
+          if(!j && face.luecken?.some(([p,q])=>u/l+.5>p-.5/cols && u/l+.5<q+.5/cols))continue;
           const y=(j+fractions[style])*floor, w=bay*[.448,.49,.645][style];
           put(u,.066,y,w,.085,.19,trim);
           if(near && !mobile && style!==2 && !(classic && l>3))put(u,.04,(j+.83)*floor,w+.07,.105,.115,seed%3?trim:0x794134);
