@@ -1,13 +1,10 @@
 import * as THREE from 'three';
+import { holen } from './stabil.js';
 
 // Das 4-m-Raster speichert nur die Abweichung vom bisherigen Gelände.
 // Geländedaten und unter der Vegetation gemessener Boden bleiben getrennt.
 async function binary(name,pack=false){
-  const res=await fetch(name);
-  if(!res.ok)throw Error('Kartendaten fehlen · '+name);
-  if(!pack)return res.arrayBuffer();
-  const stream=res.body.pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
+  return holen(name,res=>pack?new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():res.arrayBuffer());
 }
 
 export async function loadTerrain(){

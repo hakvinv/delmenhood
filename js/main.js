@@ -13,6 +13,7 @@ import { makeExtra } from './extra.js';
 import { makeRuhe } from './ruhe.js';
 import { makeLeben } from './leben.js';
 import { makeAlltag } from './alltag.js';
+import { makeStabil, holen, ladefehler, abgestuerzt } from './stabil.js';
 let story = null, extra = null, ruhe = null, leben = null;
 
 const $ = s => document.querySelector(s), R = Math.random, hyp = Math.hypot;
@@ -447,16 +448,16 @@ let places = []; try { places = JSON.parse(localStorage.getItem('delmenhood-orte
 function drawPlaces() { const e = $('#plist'); e.textContent = ''; places.forEach((p, i) => { const d = document.createElement('div'), n = document.createElement('span'), a = document.createElement('button'), b = document.createElement('button'); n.textContent = p.n; a.textContent = 'Hinspringen'; b.textContent = 'Löschen'; a.onclick = () => { if (job) endJob(false, ''); if (me.car) { me.car.driver = null; me.car = null; me.fig.visible = true; } me.x = p.x; me.z = p.z; me.yaw = look.yaw = p.a || 0; me.v = me.y = me.vy = 0; me.safe = 3; G.fresh = 60; camP = null; act.pause(); }; b.onclick = () => { places.splice(i, 1); savePlaces(); }; d.append(n, a, b); e.append(d); }); }
 
 // ---------- Schleife
-const auge = new THREE.Vector3(); let alltag = null;
+const auge = new THREE.Vector3(); let alltag = null, stabil = null, bildF = null;
 let shadowX, shadowZ;
 let last = 0, fr = 0, slowT = 0, hudT = 0; function world(dt) {
   G.t += dt; G.hour += dt / 45 * (alltag?.zeit() ?? ruhe?.zeit() ?? 1); stepMe(dt); police(dt); for (const c of cars) { if (c.driver === 'ai') driveAI(c, dt); if (c.driver || speed(c) > .05 || c.nudge) stepCar(c, dt); W.levels.update(c); } carPairs(); if (me.car) { me.lastX=me.x = me.car.x; me.lastZ=me.z = me.car.z; me.lift=me.car.lift; me.deck=me.car.deck; } stepPeds(dt); W.bahnhof.step(dt, [me, ...peds], night); W.jute.step(night); populate(dt); stepPuffs(dt); stepTrain(dt); stepSigns(dt); W.traffic(me.x,me.z,G.t); if (G.state === 'play') stepJobs(dt); story.step(dt); extra.step(dt); leben.step(dt); alltag?.step(dt);
 }
 function frame(ts) {
-  requestAnimationFrame(frame); const raw = (ts - last) / 1000, dt = Math.min(.05, raw || .016); last = ts; if (!W || G.state === 'pause' || G.state === 'map') return; if (alltag?.innen) { alltag.bild(dt); return; }
+  requestAnimationFrame(bildF); const raw = (ts - last) / 1000, dt = Math.min(.05, raw || .016); last = ts; if (!W || G.state === 'pause' || G.state === 'map') return; if (alltag?.innen) { alltag.bild(dt); return; }
   if (G.state === 'menu') { G.t += dt; const a = G.t * .06 + 2.2, L = W.land['Wasserturm am Rathaus']; me.x = L.x; me.z = L.z; cam.position.set(L.x + Math.cos(a) * 88, 34, L.z + Math.sin(a) * 88); cam.lookAt(L.x, innerWidth < innerHeight ? 14 : 12, L.z); populate(dt); for (const c of cars) if (c.driver === 'ai') { driveAI(c, dt); stepCar(c, dt); W.levels.update(c); } carPairs(); stepPeds(dt); }
   else { const n = ruhe.S.halt ? 0 : dt > .026 ? 2 : 1; for (let i = 0; i < n; i++) world(dt / n); camera(dt); story.camera(); if (G.state === 'out') { G.outT -= dt; if (G.outT <= 0) G.outF(); } hud(dt); }
-  for (const c of cars) poseCar(c, dt); W.parkautos?.update(me.car ? me.car.x : me.x, me.car ? me.car.z : me.z); if (fr % 4 === 0) W.stream(me.car ? me.car.x : me.x, me.car ? me.car.z : me.z, far); if (fr++ % 12 === 0) for (const c of W.chunks) { const d = hyp(c.x - cam.position.x, c.z - cam.position.z); c.o.visible = d < Math.min(far + (c.pad ?? 190), c.far || 1e9) && d >= (c.near || 0); } daylight(); sky.position.copy(cam.position);
+  for (const c of cars) poseCar(c, dt); W.parkautos?.update(me.car ? me.car.x : me.x, me.car ? me.car.z : me.z); if (fr % 4 === 0) W.stream(me.car ? me.car.x : me.x, me.car ? me.car.z : me.z, far); if (fr++ % 12 === 0) for (const c of W.chunks) { const d = hyp(c.x - cam.position.x, c.z - cam.position.z); c.o.visible = d < Math.min(far + (c.pad ?? 190), c.far || 1e9) && d >= (c.near || 0); } if (fr % 12 === 1) stabil.nachSicht(); daylight(); sky.position.copy(cam.position);
   const gx = Math.round(me.x / 4) * 4, gz = Math.round(me.z / 4) * 4; sun.target.position.set(gx, 0, gz); sun.position.set(gx, 0, gz).addScaledVector(sunV, 200); const c = me.car; head.intensity = c && c.hp > 0 ? Math.max(0,night-.32) * 195 : 0; if (c) { const [fx, fz] = fwd(c); head.position.set(c.x + fx * 1.65, 1.35+c.lift, c.z + fz * 1.65); head.target.position.set(c.x + fx * 22, c.lift-.6, c.z + fz * 22); }
   // Auf Touchgeräten die Sonnenkarte seltener erneuern. Kamera und
   // Fahrphysik laufen weiter in jedem Frame. Beim Sprung sofort aktualisieren.
@@ -526,11 +527,7 @@ let myCar = null; function callCar() {
 // ---------- Start
 async function boot() {
   const bar = $('#bar b');
-  const load = async file => {
-    const res = await fetch(file);
-    if(!res.ok) throw Error(file+' '+res.status);
-    return res.json();
-  };
+  const load = file => holen(file);
   const [core,region,height,tiles,laeden,moebel,bridges,hot]=await Promise.all([load('city.json'),load('region.json'),loadTerrain(),load('ground/index.json'),load('laeden.json'),load('moebel.json'),load('bridges.json'),load('hotspots.json').catch(()=>null),...['500','600','700'].map(w=>document.fonts?.load(w+' 40px "Barlow Condensed"').catch(()=>0))]);
   height.underpasses(bridges.cut);
   const replaced=new Set(region[0].replaced);
@@ -571,7 +568,7 @@ async function boot() {
   // Wollknäuel: fest verteilt auf Fuß- und Nebenwegen
   const cand = W.nodes.map((n, i) => ({ ...n, i })).filter(n => W.walk[n.i].length && W.walk[n.i].every(e => e.c >= 4) && n.x > W.b.x0 + 40 && n.x < W.b.x1 - 40 && n.z > W.b.z0 + 40 && n.z < W.b.z1 - 40), wg = new THREE.TorusKnotGeometry(.3, .13, 70, 6, 5, 7), wm = new THREE.MeshLambertMaterial({ color: 0xf08bb0, emissive: 0x7a2c4a }); let cur = cand[Math.floor(cand.length * .37)]; for (let k = 0; k < 20 && cur; k++) { const m = new THREE.Mesh(wg, wm); m.position.set(cur.x, 1, cur.z); scene.add(m); wools.push({ id: k, x: cur.x, z: cur.z, m }); let bd = -1, b = null; for (const q of cand) { const d = Math.min(...wools.map(w => hyp(w.x - q.x, w.z - q.z))); if (d > bd) { bd = d; b = q; } } cur = b; }
   text('#facts', `${W.count.toLocaleString('de-DE')} Gebäude. Straßen und Stadtgrenze aus OpenStreetMap (Geofabrik Niedersachsen). Im Kern stammen Gebäude, Gelände und Luftbilder aus LGLN-Daten. Außen sind Dächer, fehlende Höhen und Waldverteilung geschätzt. Im Spiel liegen Straßen weitgehend auf einer Ebene.`);
-  G.fresh = 60; quality(); bar.style.width = '100%'; show('#bar', false); const b = $('#play'); b.disabled = false; b.textContent = G.cash || G.done ? 'Weiterspielen' : 'Losgehen'; requestAnimationFrame(frame);
+  G.fresh = 60; quality(); stabil = makeStabil({ G, W, scene, ren, touch, save, quality }); bildF = stabil.schutz(frame); if (abgestuerzt) tip('Zuletzt ist das Spiel abgestürzt. Es läuft jetzt im Sparmodus.', 8); bar.style.width = '100%'; show('#bar', false); const b = $('#play'); b.disabled = false; b.textContent = G.cash || G.done ? 'Weiterspielen' : 'Losgehen'; requestAnimationFrame(bildF);
   show('#drive',true);
   $('#drive').onclick = () => {
     snd.start();
@@ -618,5 +615,5 @@ $('#nowPlaying').onclick=act.radio;
 $('#padd').onclick = () => { const n = $('#pname').value.trim().slice(0, 24) || 'Zuhause'; const o = me.car || me; places.push({ n, x: +o.x.toFixed(1), z: +o.z.toFixed(1), a: +look.yaw.toFixed(2) }); places = places.slice(-8); $('#pname').value = ''; savePlaces(); }; $('#mini').onclick = $('#mMap').onclick = $('#mapx').onclick = () => act.map(); $('#mRad').onclick = act.radio; $('#mPau').onclick = $('#pGo').onclick = act.pause; $('#bUse').onclick = act.use; $('#pQ').onclick = () => { G.q = (G.q + 1) % 3; quality(); save(); }; $('#pS').onclick = e => { G.muted = !G.muted; snd.mute(G.muted); e.target.textContent = G.muted ? 'Ton an' : 'Ton aus'; }; $('#pM').onclick = e => { store.mus = snd.music(); e.target.textContent = store.mus ? 'Musik aus' : 'Musik an'; save(); }; if (store.mus === false) { snd.music(false); $('#pM').textContent = 'Musik an'; } $('#pW').onclick = () => { tip('Wetter: ' + extra.nextW(), 3); act.pause(); }; $('#pA').onclick = () => { if (me.car) tip('Du sitzt schon in einem Fahrzeug.', 3); else if (callCar()) { look.yaw = Math.atan2(myCar.x - me.x, myCar.z - me.z); tip('Dein Delme GT steht bereit.', 3); } else tip('Hier ist kein Platz. Geh näher an eine Straße.', 3); act.pause(); }; $('#pT').onclick = () => { G.hour += 3; tip(`Es ist jetzt ${Math.floor(G.hour % 24)} Uhr.`, 3); act.pause(); }; $('#pR').onclick = () => { const p = { x: me.x, z: me.z }; if (me.car) { const c = me.car, i = W.nearest(p.x, p.z), n = W.nodes[i], e = W.adj[i][0], m = W.nodes[e.to]; c.x = n.x; c.z = n.z; c.vx = c.vz = 0; c.yaw = Math.atan2(m.x - n.x, m.z - n.z); } else place(p.x, p.z); act.pause(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') act.pause(); });
 window.claude?.hot?.snapshot?.(() => ({ cash: G.cash, wool: [...G.wool], done: G.done, q: G.q }));
-boot().catch(e => { console.error(e); $('#play').textContent = 'Laden fehlgeschlagen, bitte neu öffnen'; });
+boot().catch(e => { $('#play').textContent = 'Laden fehlgeschlagen'; ladefehler(e); });
 if (location.hostname === 'localhost') window.dbg = { get rs() { return rs; }, get ruhe() { return ruhe; }, get leben() { return leben; }, optik, get stimmung() { return stimmung; }, scene, sun, sunV, G, me, cars, peds, act, get W() { return W; }, look, keys, inp, enter, startJob, world, addCar, cam, ren, get job() { return job; }, get target() { return target; }, get route() { return route; }, get places() { return places; }, get train() { return train; }, get spots() { return spots; }, get story() { return story; }, get extra() { return extra; }, get alltag() { return alltag; }, callCar, get myCar() { return myCar; }, endJob, crime, place };
