@@ -116,13 +116,13 @@ export function landmarks(W, scene, { THREE, Buf, box, tube, C }) {
     };
   }
   function masonry(rect,w,h){
-    rect(0,0,w,h,'#885442');
+    rect(0,0,w,h,'#8d6a5b');
     for(let i=0;i<h/.114;i++) for(let j=-1;j<w/.31;j++)
-      rect(.31*(j+(i%2)/2),i*.114,.298,.103,['#a04e37','#b65d42','#a75339','#954633','#ae563c'][(i*71+j*j+31)%5]);
+      rect(.31*(j+(i%2)/2),i*.114,.298,.103,['#9a5a45','#a96a52','#a25f49','#8f523f','#a56350'][(i*71+j*j+31)%5]);
   }
   function arch(rect,disc,x,y,w,h){
     const r=w/2,top=y+h-r;
-    for(const [d,color] of [[.18,'#763421'],[.095,'#cf8056'],[0,'#24353a']]){
+    for(const [d,color] of [[.18,'#74402f'],[.095,'#cf8056'],[0,'#24353a']]){
       rect(x-r-d,y,w+d*2,h-r,color);disc(x,top,r+d,color);
     }
     for(let j=-1;j<=1;j++) rect(x+w*j/4-.028,y,.056,h-.12,'#9baba2');
@@ -153,50 +153,31 @@ export function landmarks(W, scene, { THREE, Buf, box, tube, C }) {
   // Der Turmkopf fehlt im flachen Hallendach des Stadtmodells.
   const tower=panel(11.25,14.6,(g,rect,disc)=>{
     masonry(rect,11.25,14.6);
-    for(const x of [.48,3.32,7.93,10.77]) rect(x-.18,0,.36,14.6,'#803726');
-    for(const y of [.55,4.7,9.3,13.1])rect(0,y,11.25,.25,'#692e24');
+    for(const x of [.48,3.32,7.93,10.77]) rect(x-.18,0,.36,14.6,'#7c4433');
+    for(const y of [.55,4.7,9.3,13.1])rect(0,y,11.25,.25,'#6a3d30');
     for(const y of [1.35,5.6,10])for(const x of [1.85,4.54,6.71,9.4])arch(rect,disc,x,y,1.36,2.55);
-    for(let i=0;i<22;i++) rect(.22+i*.5,13.62,.23,.62,'#78301c');
+    for(let i=0;i<22;i++) rect(.22+i*.5,13.62,.23,.62,'#74402f');
   });
   site(618.25,-420,.135,580,(box)=>{
-    box(0,0,14.65,11.2,11.2,14.63,'#954732');
+    box(0,0,14.65,11.2,11.2,14.63,'#93553f');
     for(let i=0;i<4;i++){
       const a=.135+i*Math.PI/2;
       tower(618.25+5.63*Math.sin(a),14.7,-420+5.63*Math.cos(a),a,580);
     }
-    for(const y of [14.68,19.5,24.1,28.9])box(0,0,y,11.87,11.87,.34,'#723622');
+    for(const y of [14.68,19.5,24.1,28.9])box(0,0,y,11.87,11.87,.34,'#704030');
     box(0,0,29.22,11.91,11.91,.24,'#464341');
     box(0,0,29.46,8.7,8.7,1.72,'#534f4c');
     box(0,0,31.18,8.1,8.1,.42,'#3a3b3e');
   });
   site(555,-419,.145,450,(box)=>{
     for(const v of [-10.37,10.37]){
-      for(let i=-10;i<=10;i++) box(i*6,v,0,.48,.42,15.2,'#803523');
-      for(const y of [4,10.95,14.55]) box(0,v,y,133,.48,.28,'#763524');
+      for(let i=-10;i<=10;i++) box(i*6,v,0,.48,.42,15.2,'#7d4434');
+      for(const y of [5.92,12.0,14.6]) box(0,v,y,133,.48,.28,'#74402f');
     }
   });
 
-  // Rathausplatz: schmale Fensterbänder und zurückgesetzte Laterne.
-  const plaster='#e3d8bd', trim='#bdae92', slate='#454440';
-  const face=panel(13.3,41.3,(g,rect,disc)=>{
-    rect(0,0,13.3,41.3,plaster);
-    function pane(x,y,w,h){
-      rect(x-w/2-.11,y-.09,w+.22,h+.18,trim);
-      rect(x-w/2,y,w,h,'#4e5858');
-      rect(x-.037,y,.074,h,'#eaddc1');
-      for(let j=.42;j<h;j+=.55) rect(x-w/2,y+j,w,.06,'#eaddc1');
-      rect(x-w/2-.12,y-.11,w+.24,.12,'#fcf1d7');
-    }
-    for(const x of [3.2,6.65,10.1])pane(x,30.1,.52,6.1);
-    for(const x of [4.9,8.4])for(const y of [10.5,25.9])pane(x,y,.95,1.8);
-    pane(6.65,18.3,.96,1.28);
-    for(const x of [2.4,6.65,10.9]){
-      disc(x,4,1.92,'#baa98b');rect(x-1.92,0,3.84,4,'#baa98b');
-      disc(x,4,1.66,'#403d32');rect(x-1.66,0,3.32,4,'#403d32');
-      rect(x-1.4,0,2.8,3.72,'#544737');
-    }
-  });
-  face(-182.69,0,252.01,.972);
+  // Turmhaube des Rathauses; Fassaden baut rathaus.js
+  const plaster='#b5a88f', trim='#958a77', slate='#454440';
   site(-187.55,248.9,.972,560,(box,round)=>{
     box(0,0,36.16,14.2,11.92,.4,trim);
     box(0,0,36.56,14,11.72,4.52,plaster);
@@ -209,37 +190,13 @@ export function landmarks(W, scene, { THREE, Buf, box, tube, C }) {
     for(let i=-6;i<=6;i++)box(i,5.75,41.5,.046,.054,.92,slate);
     box(0,5.75,42.4,12.1,.08,.08,slate);
   });
-  const wing=panel(19.8,9.26,(g,rect,disc)=>{
-    rect(0,0,19.8,9.26,plaster);
-    for(const y of [.5,4.6,4.83,8.95])rect(0,y,20,.14,trim);
-    for(let x=1.65;x<20;x+=3.3){
-      for(const [r,c] of [[1.03,trim],[.82,'#fff5dc'],[.69,'#535856']])disc(x,2.65,r,c);
-      rect(x-.05,1.97,.1,1.36,plaster);rect(x-.68,2.6,1.36,.1,plaster);
-      rect(x-.88,5.36,1.76,2.93,'#fff5dc');
-      rect(x-.73,5.5,1.46,2.65,'#536065');
-      rect(x-.05,5.5,.1,2.65,plaster);
-      for(let y=6;y<8.1;y+=.57)rect(x-.73,y,1.46,.08,plaster);
-    }
-  });
-  wing(-172.19,0,238.88,.957);
-  site(-172.19,238.88,.957,260,(box,round)=>{
-    box(0,.15,4.7,20,.52,.24,trim);
-    for(let i=-4;i<=4;i++)round(i*2,1.4,0,.24,.18,.84,'#545856',8);
-    for(let i=-3;i<=3;i++){
-      round(i*2,9,0,.14,.12,.95,'#696761',8);
-      round(i*2,9,.94,.13,0,.09,slate,8);
-    }
-  });
   site(-172,238.9,.957,205,(box,round)=>{
     for(const u of [-15,8]){
       round(u,12,0,.19,.09,4.7,'#374439',8);
       round(u,12,4.7,.32,.49,.63,'#e1ddc2',8);
       round(u,12,5.33,.55,.04,.48,'#465747',8);
     }
-    for(let i=0;i<60;i++){
-      const u=-9.5+Math.sin(i*1.41)*2.1, y=1+i*.11;
-      round(u,.32,y,.43,.24,.63,['#693535','#674036','#4a5931'][i%3],6);
-    }
+
   });
 
   // Deichhorst: Altbau mit zwei vorspringenden Flügeln.

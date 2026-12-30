@@ -2,7 +2,7 @@
 // dazu Wintermarkt, Lichterketten, Silvesterraketen und Schneemänner.
 import * as THREE from 'three';
 import { makeFigure, sit, merge } from './models.js';
-import { wrap, clamp, inPoly } from './world.js';
+import { wrap, clamp } from './world.js';
 const hyp = Math.hypot, R = Math.random, rr = (a, b) => a + R() * (b - a), pick = a => a[R() * a.length | 0], T2 = Math.PI * 2;
 
 export function makeLeben(X) {
@@ -21,7 +21,7 @@ export function makeLeben(X) {
   const aF = new THREE.InstancedBufferAttribute(new Float32Array(NT * 2), 2); tg.setAttribute('aF', aF); const uT = { value: 0 };
   const tm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); tm.onBeforeCompile = s => { s.uniforms.uT = uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aW;attribute vec2 aF;uniform float uT;').replace('#include <begin_vertex>', 'vec3 transformed=position;if(abs(aW)>.5){float o=(abs(position.x)-.05)*aF.x,w=sin(uT*34.+aF.y)*1.15;if(aF.x<.05){transformed.x=aW*(.05+(abs(position.x)-.05)*.06);transformed.y=.14-(abs(position.x)-.05)*.12;transformed.z-=(abs(position.x)-.05)*.45;}else{transformed.y+=sin(w)*o;transformed.x=aW*(.05+cos(w)*o);}}else if(position.y>.15&&aF.x<.05){transformed.z+=sin(uT*9.+aF.y*3.)*.012;}'); };
   const tauben = new THREE.InstancedMesh(tg, tm, NT); tauben.frustumCulled = false; tauben.castShadow = !touch; tauben.userData.grounded = true; scene.add(tauben); const birds = Array.from({ length: NT }, (_, i) => ({ x: 0, y: 0, z: 0, yaw: rr(0, T2), s: 0, t: rr(0, 3), v: 0, p: rr(0, 9) })); let ort = null; const o3 = new THREE.Object3D();
-  const nah = (x, z) => W.water.some(w => x >= w.left - 1 && x <= w.right + 1 && z >= w.top - 1 && z <= w.bottom + 1 && inPoly(w.o, x, z) && !w.h.some(h => inPoly(h, x, z)));
+  const nah = (x, z) => W.nass(x, z);
   const platz = (o, r = 9) => { for (let k = 0; k < 12; k++) { const a = rr(0, T2), d = Math.sqrt(R()) * r, p = { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d }, q = { ...p }; W.push(q, .4); if (hyp(q.x - p.x, q.z - p.z) < .01 && !nah(p.x, p.z)) return p; } return { x: o.x, z: o.z }; };
   function taubenStep(dt) {
     let b = null, d = 1e9; for (const o of ORTE) { const e = hyp(o.x - me.x, o.z - me.z); if (e < d) { d = e; b = o; } } tauben.visible = d < 130 && X.night() < .8; if (b !== ort && (!ort || hyp(ort.x - me.x, ort.z - me.z) > 60)) { ort = b; birds.forEach((q, i) => { Object.assign(q, platz(ort, i % 3 ? 4 : 10), { y: 0, s: 0 }); }); } if (!tauben.visible) return;
@@ -37,8 +37,8 @@ export function makeLeben(X) {
   // ---------- Vogelschwarm am Himmel: rechnet komplett auf der Grafikkarte
   const NS = touch ? 90 : 220, sg = new THREE.BufferGeometry(); { const p = [], a = [], k = []; for (let i = 0; i < NS; i++) { const q = [R(), R(), R(), R()]; for (const [x, y, z, w] of [[0, 0, .3, 0], [.62, 0, -.1, 1], [0, 0, -.2, 0], [0, 0, .3, 0], [0, 0, -.2, 0], [-.62, 0, -.1, 1]]) { p.push(x, y, z); a.push(...q); k.push(w); } } sg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); sg.setAttribute('s', new THREE.Float32BufferAttribute(a, 4)); sg.setAttribute('w', new THREE.Float32BufferAttribute(k, 1)); }
   const sm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { t: uT, c: { value: new THREE.Vector3() }, col: { value: new THREE.Color() }, a: { value: 1 } }, vertexShader: `uniform float t;uniform vec3 c;attribute vec4 s;attribute float w;varying float f;
-    vec3 bahn(float T){vec3 p=vec3(sin(T*.09)*88.+sin(T*.23+1.)*30.,58.+sin(T*.19)*14.,cos(T*.11)*84.+cos(T*.27)*26.);float u=T-s.x*1.6,k=.6+.4*sin(T*.23);p+=vec3(sin(u*.9+s.y*6.28)*17.*s.z+sin(u*.37+s.w*6.28)*9.,sin(u*.7+s.z*6.28)*7.*k,cos(u*.8+s.w*6.28)*17.*s.y+sin(u*.43+s.x*6.28)*9.)*k;return p;}
-    void main(){vec3 p=bahn(t),q=bahn(t+.25),d=normalize(q-p),r=normalize(cross(vec3(0.,1.,0.),d)),u=cross(d,r);float fl=sin(t*(17.+s.x*5.)+s.y*40.)*.4*w;vec3 v=c+p+r*position.x*1.9+u*fl*1.6+d*position.z*1.9;vec4 m=viewMatrix*vec4(v,1.);f=smoothstep(420.,160.,-m.z);gl_Position=projectionMatrix*m;}`, fragmentShader: 'uniform vec3 col;uniform float a;varying float f;void main(){gl_FragColor=vec4(col,a*f);}' });
+    vec3 bahn(float T){vec3 p=vec3(sin(T*.09)*88.+sin(T*.23+1.)*30.,74.+sin(T*.19)*14.,cos(T*.11)*84.+cos(T*.27)*26.);float u=T-s.x*1.6,k=.6+.4*sin(T*.23);p+=vec3(sin(u*.9+s.y*6.28)*17.*s.z+sin(u*.37+s.w*6.28)*9.,sin(u*.7+s.z*6.28)*7.*k,cos(u*.8+s.w*6.28)*17.*s.y+sin(u*.43+s.x*6.28)*9.)*k;return p;}
+    void main(){vec3 p=bahn(t),q=bahn(t+.25),d=normalize(q-p),r=normalize(cross(vec3(0.,1.,0.),d)),u=cross(d,r);float fl=sin(t*(17.+s.x*5.)+s.y*40.)*.4*w;vec3 v=c+p+r*position.x*1.35+u*fl*1.2+d*position.z*1.35;vec4 m=viewMatrix*vec4(v,1.);f=smoothstep(420.,160.,-m.z);gl_Position=projectionMatrix*m;}`, fragmentShader: 'uniform vec3 col;uniform float a;varying float f;void main(){gl_FragColor=vec4(col,a*f);}' });
   const schwarm = new THREE.Mesh(sg, sm); schwarm.frustumCulled = false; schwarm.userData.grounded = true; scene.add(schwarm); const heim = sm.uniforms.c.value; heim.set(me.x, 0, me.z);
 
   // ---------- Hunde: ein paar Fußgänger bekommen einen
