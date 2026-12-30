@@ -10,9 +10,10 @@ import { makeBaeume, laubMat, strauch, LAUB } from './baeume.js';
 import { frontage } from './frontage.js';
 import { liftGeometry, landTiles, terrainDepth } from './terrain.js';
 import { ladenPlan, makeLaeden, kante } from './laeden.js';
-import { hotspots, hotspotBoden, kreuzungsBoden, belagKarte } from './hotspots.js';
+import { hotspots, hotspotBoden, kreuzungsBoden, belagKarte, neuKarte } from './hotspots.js';
 import { marktPlan, maerkte } from './maerkte.js';
 import { parkautos } from './parkplatz.js';
+import { neubau } from './neubau.js';
 import { merge } from './models.js';
 import { traffic } from "./traffic.js";
 import { landmarks } from "./landmarks.js";
@@ -290,7 +291,7 @@ function extras(W, scene, roads, plaza, laeden, mobile) {
 export function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
 
 export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moebel = {}, spans = [], hot = null) {
-  laeden = laedenNeu(marktPlan(laeden, hot, data)); const plan = ladenPlan(laeden);
+  if (hot?.bn) data = data.concat(hot.bn); laeden = laedenNeu(marktPlan(laeden, hot, data)); const plan = ladenPlan(laeden);
   const first=scene.children.length;
   const W = { height, walls: new Grid(), roads: new Grid(), trees: new Grid(), nodes: [], adj: [], walk: [], land: {}, water: [], chunks: [], polys: data };
   attachQueries(W); W.nearRoad = (x, z) => { const r = W.road(x, z); return r && r.s.c <= 4 && r.d < .6; };
@@ -334,7 +335,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   for (const a of areas) if (a.k === 'w') { const o = pts(a.p), h = (a.i || []).map(pts); G.poly(o, h, 0, col.w); const xs=o.map(p=>p[0]), zs=o.map(p=>p[1]);
     W.water.push({o,h,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...zs),bottom:Math.max(...zs)}); }
   const bach = new Map(); for (const v of by('v')) { const p = pts(v.p); G.strip(p, v.w, col.w); for (let i = 0; i < p.length - 1; i++) { const [a, b] = p[i], [c, d] = p[i + 1], s = [a, b, c, d, v.w / 2 + .25], l = Math.hypot(c - a, d - b), n = Math.ceil(l / 20) + 1; for (let k = 0; k <= n; k++) { const q = Math.floor((a + (c - a) * k / n) / 40) + ',' + Math.floor((b + (d - b) * k / n) / 40), L = bach.get(q) || bach.set(q, new Set()).get(q); L.add(s); } } }
-  W.belag = belagKarte(hot);
+  W.belag = belagKarte(hot); const imNeubau = neuKarte(hot);
   // Wasser für Bewuchs und Tiere: Seen ohne Brückenregel, dazu Delme und Bäche
   W.nass = (x, z) => { for (const w of W.water) if (x >= w.left && x <= w.right && z >= w.top && z <= w.bottom && inPoly(w.o, x, z) && !w.h.some(h => inPoly(h, x, z))) return true; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [a, b, c, d, r] of bach.get(Math.floor((x + i * 6) / 40) + ',' + Math.floor((z + j * 6) / 40)) || []) { const dx = c - a, dz = d - b, t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - a - dx * t, z - b - dz * t) < r) return true; } return false; };
   const roads = by('r').filter(r => !r.u).map(r => ({ ...r, q: pts(r.p) }));
@@ -359,9 +360,10 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   }
   layer++;
   for (const r of painted) if (r.c <= 2) { G.strip(r.q, r.w + .5, col.curb); for (const e of [r.q[0], r.q.at(-1)]) G.disc(...e, r.w / 2 + .25, col.curb); }
+  const pflaster = ['#6b6a66', '#756a63', '#81665b'].map(h => { const c = C(h); c.k = 2; return c; }); // Töne aus dem Luftbild, siehe hotspots.json „kl“
   for (const c of [6, 5, 4, 3, 2, 1, 0]) for (const r of painted) if (r.c === c) {
     layer = 11-c;
-    const k = r.cycle ? col.klink : c === 6 ? col.foot : r.k ? col.klink : c === 5 ? col.ped : c >= 3 ? col.side : col.asph; G.strip(r.q, r.w, k); for (const e of [r.q[0], r.q.at(-1)]) G.disc(...e, r.w / 2, k);
+    const k = r.cycle ? col.klink : c === 6 ? col.foot : r.k ? pflaster[hot?.kl?.[r.n] ?? 1] : c === 5 ? col.ped : c >= 3 ? col.side : col.asph; G.strip(r.q, r.w, k); for (const e of [r.q[0], r.q.at(-1)]) G.disc(...e, r.w / 2, k);
   }
   layer=12;
   if (hot) hotspotBoden(G, C, col, hot);
@@ -592,7 +594,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; }
   const steige = []; for (const p of by('p')) if (p.y > 30) steige.push(pts(p.p)); else slab(pts(p.p), p.y / 10 + .15, .8, C('#b9b5ab'), con);
   W.bahnhof = bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.jute = jutecenter(W, scene, { Buf, C, height, mobile, bl });
-  if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); }
+  if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); }
   for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; if (!imBahnhof((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 1)) W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
   // Zäune und Mauern vor einzelnen Häusern
   for (const f of by('f')) { const p = pts(f.p), h = f.h / 10, c = C('#' + f.c); for (let i = 0; i < p.length - 1; i++) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]), n = f.k ? Math.ceil(l / .3) : Math.ceil(l / .19); for (let j = 0; j <= n; j++) cube(db, a[0] + (d[0] - a[0]) * j / n, a[1] + (d[1] - a[1]) * j / n, 0, h, f.k ? .16 : .05, c); if (!f.k) for (const y of [.3, .75]) for (const s of [1, -1]) { const q = [[a[0], y, a[1]], [a[0], y + .09, a[1]], [d[0], y + .09, d[1]], [d[0], y, d[1]]]; s > 0 ? (db.tri(q[0], q[1], q[2], c), db.tri(q[0], q[2], q[3], c)) : (db.tri(q[0], q[2], q[1], c), db.tri(q[0], q[3], q[2], c)); } W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h }, 1.5); } }
@@ -623,13 +625,13 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   };
   const cyl = (B, r0, r1, y0, y1, n, c, X = 0, Z = 0) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = (t, r, y) => [X + Math.cos(t) * r, y, Z + Math.sin(t) * r]; B.tri(p(a, r0, y0), p(a, r1, y1), p(b, r1, y1), c); B.tri(p(a, r0, y0), p(b, r1, y1), p(b, r0, y0), c); } };
   const tri3 = (r) => { const a = []; for (let i = 0; i < r.length; i += 3) a.push({ x: r[i] / 10, z: r[i + 1] / 10, h: r[i + 2] / 10, r: rnd() * 6 }); return a; };
-  const tl = by('n').flatMap(r=>tri3(r.p)).filter(t => !ohneBaum(t.x, t.z) && !imBahnhof(t.x, t.z, 1)); W.umgesetzt = 0; const frei = (x, z) => W.roads.at(x, z).every(s => { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, k = clamp(((x - s.x1) * dx + (z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - s.x1 - dx * k, z - s.z1 - dz * k) > s.w / 2 + .8; }); for (const t of tl) { t.s = t.h / 6.7;
+  const tl = by('n').flatMap(r=>tri3(r.p)).filter(t => !ohneBaum(t.x, t.z) && !imNeubau(t.x, t.z) && !imBahnhof(t.x, t.z, 1)); W.umgesetzt = 0; const frei = (x, z) => W.roads.at(x, z).every(s => { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, k = clamp(((x - s.x1) * dx + (z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - s.x1 - dx * k, z - s.z1 - dz * k) > s.w / 2 + .8; }); for (const t of tl) { t.s = t.h / 6.7;
     // Bachbreiten sind geschätzt: Stämme im Wasser rücken ans nächste Ufer
     if (W.nass(t.x, t.z)) { const x0 = t.x, z0 = t.z; ufer: for (let d = 1; d < 9; d += .75) for (let i = 0; i < 12; i++) { const x = x0 + Math.cos(i * .5236) * d, z = z0 + Math.sin(i * .5236) * d; if (!W.nass(x, z) && !W.nass(x + Math.cos(i * .5236) * .7, z + Math.sin(i * .5236) * .7) && frei(x, z)) { t.x = x; t.z = z; t.u = 1; W.umgesetzt++; break ufer; } } } }
   const low=[], plants=height.plants;
   for(let i=0;i<plants.length;i+=3){
     const x=plants[i]/4-3880,z=plants[i+1]/4-7000,h=plants[i+2]/10;
-    if(!frei(x,z)||W.nass(x,z)||h<4.7&&W.belag(x,z))continue;
+    if(!frei(x,z)||W.nass(x,z)||h<4.7&&W.belag(x,z)||imNeubau(x,z))continue;
     const r=seeded((plants[i]*73856093)^(plants[i+1]*19349663))()*6;
     if(h<4.7)low.push({x,z,h,r});
     else tl.push({x,z,h,r,s:h/6.7});
