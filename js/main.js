@@ -13,6 +13,7 @@ import { makeExtra } from './extra.js';
 import { makeRuhe } from './ruhe.js';
 import { makeLeben } from './leben.js';
 import { makeAlltag } from './alltag.js';
+import { zugBauen, zugStep } from './bahn.js';
 import { makeStabil, holen, ladefehler, abgestuerzt } from './stabil.js';
 let story = null, extra = null, ruhe = null, leben = null;
 
@@ -171,7 +172,7 @@ function driveAI(c, dt) {
   c.pace ??= .89+R()*.11;
   want*=c.pace*(c.type==='bus'?.86:1)*(1-W.wet.value*.1);
   want*=1-Math.min(.72,d*1.15);
-  const stop=W.stopDistance(c,G.t);
+  const stop=Math.min(W.stopDistance(c,G.t),W.bahn?.sperre(c.x,c.z,Math.sin(c.yaw),Math.cos(c.yaw))??1e9);
   if(stop<45)want=Math.min(want,Math.sqrt(6.6*Math.max(0,stop-3.3-c.S.l/2)));
   want=safeSpeed(c,cars,peds,me,v,want,W.wet.value);
   const waiting=want<.5 || stop<12;
@@ -208,7 +209,7 @@ function populate(dt) {
   if (cars.filter(c => c.driver === 'ai').length < L.c) { const s = (R()<.52 && corridor(W,me,cars,R1,false)) || spawnRoad(95,R1,3,true);
     if(s) addCar(R() < .05 ? 'bus' : pick(['klein', 'klein', 'kombi', 'kombi', 'limo', 'limo', 'bulli', 'sport']), s.x, s.z, s.yaw, {driver:'ai',fo:s.fo,vx:Math.sin(s.yaw)*(s.v||0),vz:Math.cos(s.yaw)*(s.v||0)}); }
   if (cars.filter(c => c.spot).length < L.k) { const s = parkSpots.find(s => !s.used && hyp(s.x - me.x, s.z - me.z) < 130 && (hyp(s.x - me.x, s.z - me.z) > 70 || !inView(s.x, s.z) || G.fresh > 0) && !cars.some(c => hyp(c.x - s.x, c.z - s.z) < 6)); if (s) { s.used = 1; addCar(s.type, s.x, s.z, s.yaw, { spot: s, color: s.color }); } }
-  for (const p of [...peds]) if (hyp(p.x - me.x, p.z - me.z) > 150) { scene.remove(p.fig); peds.splice(peds.indexOf(p), 1); }
+  for (const p of [...peds]) if (hyp(p.x - me.x, p.z - me.z) > 150) { scene.remove(p.fig); { const m = p.fig.userData.mesh; m.geometry.dispose(); m.skeleton.dispose(); } peds.splice(peds.indexOf(p), 1); }
   if (peds.length < L.p) for (let k = 0; k < 15; k++) { const i = Math.random() * W.nodes.length | 0, n = W.nodes[i], d = hyp(n.x - me.x, n.z - me.z); if (d > 120 || d < 18 || (d < 70 && inView(n.x, n.z) && !(G.fresh > 0)) || !W.walk[i].length) continue; addPed(n.x, n.z, i); break; }
 }
 function addPed(x, z, i) { if(!W.walk[i]?.length)i=W.nearest(x,z,W.cop); const e = pick(W.walk[i]), p = { x, z, yaw: 0, v: 1.2 + R() * .5, side: R() < .5 ? 1 : -1, fo: { path: [i, e.to], i: 0 }, down: 0, run: 0, fig: makeFigure() }; const t = follow(p.fo, x, z, .5, W.walk, e => (e.c <= 2 ? e.w / 2 + 1.1 : e.w * .25) * p.side); if (t) { p.x = t.x; p.z = t.z; } scene.add(p.fig); peds.push(p); return p; }
@@ -307,7 +308,7 @@ let camP = null, camS = 0; const camL = new THREE.Vector3(); function camera(dt)
     driverCamera(cam,c,dt,look);cam.position.y+=c.lift;return;
   }
   if (c && look.idle > 1) { const t = v > 6 && c.f > 0 ? c.yaw + wrap(Math.atan2(c.vx, c.vz) - c.yaw) * .4 : c.yaw; look.yaw += wrap(t - look.yaw) * Math.min(1, dt * 3.6); look.pitch += (.24 - look.pitch) * Math.min(1, dt * 2); }
-  let D = c ? 5.2 + c.S.l * .42 + v * .055 : 4.6; const H = c ? 1.3 + (c.S.l > 8 ? 1.4 : 0) : 1.6, cp = Math.cos(look.pitch), sp = Math.sin(look.pitch), bx = -Math.sin(look.yaw) * cp, bz = -Math.cos(look.yaw) * cp, t = W.ray(me.x, me.z, me.x + bx * D, me.z + bz * D, H + .3 + (me.lift||0) + (!c && me.y > 2 ? me.y : 0)); D = Math.max(1.6, D * t - (t < 1 ? .5 : 0));
+  let D = c ? 5.2 + c.S.l * .42 + v * .055 : 4.6; const H = c ? 1.3 + (c.S.l > 8 ? 1.4 : 0) : 1.6, cp = Math.cos(look.pitch), sp = Math.sin(look.pitch), bx = -Math.sin(look.yaw) * cp, bz = -Math.cos(look.yaw) * cp, t = Math.min(W.bahn?.sicht(me.x, me.z, me.x + bx * D, me.z + bz * D, me.y) ?? 1, W.ray(me.x, me.z, me.x + bx * D, me.z + bz * D, H + .3 + (me.lift||0) + (!c && me.y > 2 ? me.y : 0))); D = Math.max(1.6, D * t - (t < 1 ? .5 : 0));
   camP = camP === null ? D : D < camP ? D : camP + (D - camP) * Math.min(1, dt * 4); const dk = c ? 0 : W.bahnhof.decke(me.x, me.z, me.y), y = Math.min(dk ? dk - .15 : 1e9, H + me.y + sp * camP + .35); cam.position.set(me.x + bx * camP, Math.max(.6, y), me.z + bz * camP); if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt * 2.5); cam.position.x += (R() - .5) * G.shake * .5; cam.position.y += (R() - .5) * G.shake * .4; } camL.set(me.x, H + me.y, me.z); { const k = story?.S.out && !c ? .75 : 0; camS += (k - camS) * Math.min(1, dt * 8); const rx = -Math.cos(look.yaw) * camS, rz = Math.sin(look.yaw) * camS; cam.position.x += rx; cam.position.z += rz; camL.x += rx; camL.z += rz; } const rise=me.lift||0;
   cam.position.y+=rise;camL.y+=rise;
   if(!me.deck){
@@ -334,7 +335,7 @@ const JOBS = {
   runde: { t: 'Die Delme-Runde', at: 'Wasserturm am Rathaus', col: 0xf7c600, go() { const P = ['Polizei', 'GraftTherme', 'Kleines Haus', 'Stadtkirche', 'Villa Lahusen', 'Nordwolle', 'Bahnhof', 'Wasserturm am Rathaus'].filter(n => W.land[n]).map(onRoad); return { n: P.length, k: 0, left: 0, used: 0, next() { const p = P[this.k]; this.left += dist(me, p) / 12.5 + 7; aim(p); this.txt = `Kontrollpunkt ${this.k + 1} von ${this.n}: ${p.n}`; }, hit() { snd.blip(); if (++this.k >= this.n) { const m = 250 + this.left * 4 | 0; pay(m); endJob(true, `Zeit: ${Math.round(this.used)} s, Preisgeld: ${eur(m)}`); } else this.next(); } }; }, need: 'Straßenrennen gegen die Uhr, einmal um die Innenstadt.' },
   ware: { t: 'Heiße Ware', at: 'Nordwolle', col: 0xf7c600, go() { return { stage: 0, left: 1e9, next() { const s = spawnRoad(350, 900, 2, false) || spawnRoad(60, 1500, 3, false); const c = this.car = addCar('sport', s.x, s.z, s.yaw, { color: '#d9a521', keep: 1 }); aim({ x: c.x, z: c.z, i: W.nearest(c.x, c.z) }); this.txt = `Hol den gelben Delme GT: ${street(target)}`; }, tick() { if (!this.stage && me.car === this.car) { this.stage = 1; G.heat = Math.max(2, G.heat); G.cool = 0; const p = onRoad('Feuerwehr'), q = rn(700, 1500); aim(hyp(p.x - me.x, p.z - me.z) > 700 ? q : rn(600, 1600)); this.txt = 'Häng die Polizei ab und bring ihn zu: ' + street(target); } }, hit() { if (!this.stage) return; if (me.car !== this.car) { this.hint = 'Ohne den GT gibt es kein Geld'; return; } if (G.heat) { this.hint = 'Erst die Polizei abhängen'; return; } this.hint = ''; const m = 300 + this.car.hp * 3 | 0; pay(m); this.car.keep = 0; endJob(true, 'Abgeliefert: ' + eur(m)); } }; }, need: 'Ein auffälliger Wagen muss unauffällig den Besitzer wechseln.' },
 };
-function aim(p) { target = p; route = null; routeT = 0; tBeam.position.set(p.x, 0, p.z); }
+function aim(p) { target = p; route = null; routeT = 0; tBeam.position.set(p.x, p.y || 0, p.z); }
 function startJob(k) { const J = k === 'story' ? { ...story.JOB(), go: story.go } : JOBS[k]; J.t ??= ''; job = J.go(); job.J = J; msg(J.t, J.need || '', 4); snd.jingle(true); job.next(); }
 function endJob(ok, t) { const j = job; job = null; j?.stop?.(); target = null; route = null; if (j.car && j.car !== me.car) j.car.keep = 0; if (ok) { G.done++; save(); snd.jingle(true); msg('Auftrag erledigt', t, 4); } else if (t) { snd.jingle(false); msg('Auftrag geplatzt', t, 3.5); } G.jobT = G.t + 5; }
 function stepJobs(dt) {
@@ -426,16 +427,10 @@ function drawMap() {
   const up = e => { if (P.delete(e.pointerId) && moved < 8 && e.type === 'pointerup') { const x = (e.clientX - innerWidth / 2) / view.s + view.x, z = (e.clientY - innerHeight / 2) / view.s + view.z; if (job) text('#mapt', 'Während eines Auftrags zeigt das Navi zum Auftragsziel.'); else { const i = W.nearest(x, z); way = { ...W.nodes[i], i }; route = W.route(W.nearest(me.x, me.z), i); text('#mapt', `Ziel: ${street(way)}${route ? `, ${(route.len / 1000).toFixed(1).replace('.', ',')} km` : ''}`); } drawMap(); } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', e => { e.preventDefault(); view.s = clamp(view.s * Math.exp(-e.deltaY * .0015), mapScale(), 4); drawMap(); }, { passive: false }); }
 
 // ---------- Zug und Straßenschilder
-let train = null; function makeTrain() {
-  const r = W.rail; if (!r) return; const D = [0]; r.p.forEach((q, i) => i && D.push(D[i - 1] + hyp(q[0] - r.p[i - 1][0], q[1] - r.p[i - 1][1]))); let st = 0, bd = 1e9; r.p.forEach((q, i) => { const d = hyp(q[0] + 45, q[1] + 308); if (d < bd) { bd = d; st = D[i]; } });
-  const M = c => new THREE.MeshLambertMaterial({ color: c }), white = M('#e9e9e4'), blue = M('#2458a8'), glass = new THREE.MeshLambertMaterial({ color: '#1c2832', emissive: '#ffd890', emissiveIntensity: 0 }), yel = M('#f0c419'), cars = []; for (let i = 0; i < 4; i++) { const g = new THREE.Group(), b = (w, h, l, y, m, z = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); q.position.set(0, y, z); q.castShadow = true; g.add(q); }; b(2.8, 2.9, 17.6, 2.35, white); b(2.84, .8, 17, 1.3, blue); b(2.86, .85, 16, 2.6, glass); b(2.4, .7, 16, .55, M('#30343a')); if (i === 0 || i === 3) b(2.86, 1.9, .5, 2, yel, i ? -8.7 : 8.7); scene.add(g); cars.push(g); }
-  train = { r, D, st, s: 40, v: 0, dir: 1, wait: 0, cars, glass };
+let train = null, zug2 = null; function makeTrain() { // Züge: bahn.js
+  if (!W.bahn) return; train = zugBauen(W, scene, W.bahn.nord, { dir: -1, ziel: 'RS3 Oldenburg' }); train.s = train.st + 900; zug2 = zugBauen(W, scene, W.bahn.sued, { dir: 1, ziel: 'RS3 Bremen Hbf' }); zug2.s = zug2.st - 2400;
 }
-function stepTrain(dt) {
-  if (!train) return; const T = train, L = T.r.len, at = s => { s = clamp(s, 0, L); let i = 1; while (i < T.D.length - 1 && T.D[i] < s) i++; const t = (s - T.D[i - 1]) / (T.D[i] - T.D[i - 1] || 1), a = T.r.p[i - 1], b = T.r.p[i]; return [a[0] + (b[0] - a[0]) * t, T.r.y[i - 1] + (T.r.y[i] - T.r.y[i - 1]) * t, a[1] + (b[1] - a[1]) * t]; };
-  if (T.ride) { /* Fahrgast: ruhe.js fährt */ } else if (T.wait > 0) T.wait -= dt; else { const d = (T.st - T.s) * T.dir, want = d > 0 && !T.done ? Math.min(24, Math.sqrt(Math.max(.05, 1.6 * d))) : 24; T.v += clamp(want - T.v, -2 * dt, .9 * dt); T.s += T.v * T.dir * dt; if (d > 0 && d < .6 && !T.done) { T.done = 1; T.v = 0; T.wait = 18; } if (T.s > L + 60 || T.s < -60) { T.dir *= -1; T.done = 0; T.wait = 25; T.v = 0; } }
-  T.glass.emissiveIntensity = night * .9; T.cars.forEach((g, i) => { const c = T.s - (i - 1.5) * 18.2, a = at(c - 7), b = at(c + 7); g.visible = c > 8 && c < L - 8; g.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .35, (a[2] + b[2]) / 2); g.rotation.y = Math.atan2(b[0] - a[0], b[2] - a[2]); });
-}
+function stepTrain(dt) { zugStep(train, dt, night, me); zugStep(zug2, dt, night, me); W.bahn?.step(dt, me); }
 let signs = [], pool = [], signT = 0; const signTex = new Map(); function makeSigns() {
   const at = new Map(); for (const r of W.polys) if (r.t === 'r' && r.n && r.c <= 5 && !r.u) for (let i = 0; i < r.p.length; i += 2) { const k = r.p[i] + ',' + r.p[i + 1]; let m = at.get(k); if (!m) at.set(k, m = new Map()); if (!m.has(r.n)) { const j = i + 2 < r.p.length ? i + 2 : i - 2, dx = (r.p[j] - r.p[i]) / 10, dz = (r.p[j + 1] - r.p[i + 1]) / 10, l = hyp(dx, dz) || 1; m.set(r.n, { dx: dx / l, dz: dz / l, w: r.w }); } }
   for (const [k, m] of at) { if (m.size < 2) continue; const [x, z] = k.split(',').map(v => v / 10), e = [...m.entries()].slice(0, 2), [a, b] = [e[0][1], e[1][1]], q = { x: x + a.dx * (b.w / 2 + 1.6) + b.dx * (a.w / 2 + 1.6), z: z + a.dz * (b.w / 2 + 1.6) + b.dz * (a.w / 2 + 1.6) }; if (Math.abs(a.dx * b.dz - a.dz * b.dx) < .35) { q.x = x - a.dz * (a.w / 2 + 1.6); q.z = z + a.dx * (a.w / 2 + 1.6); } if (signs.some(s => hyp(s.x - q.x, s.z - q.z) < 14)) continue; signs.push({ ...q, n: e.map(([n, d]) => ({ n, a: Math.atan2(d.dx, d.dz) + Math.PI / 2 })) }); }
@@ -559,7 +554,7 @@ async function boot() {
     $('#district').add(new Option(name,name));
   }
   stimmung = makeStimmung(W, scene, touch); makeTrain(); ruhe = makeRuhe({ leben: () => leben, G, me, cars, scene, cam, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, extra, story, driveAI, enter, motorCar, laneCar, speed, spawnRoad, callCar, endJob, myCar: () => myCar, train: () => train, route: () => way ? route : null, job: () => job, camReset() { camP = null; }, scharf(v) { if (v) { G.q0 = G.q; G.q = 2; quality(); optik.level = 2; W.spiegel.value = 1; } else if (G.q0 !== undefined) { G.q = G.q0; G.q0 = undefined; quality(); } }, cockpit(v) { if (cockpit !== v) act.cockpit(); } }); leben = makeLeben({ G, me, peds, scene, cam, ren, snd, tip, msg, store, save, touch, W, extra, story, pay, night: () => night }); if (!W.hotspots) makeSigns(); drawPlaces();
-  alltag = makeAlltag({ G, me, cars, scene, cam, ren, optik, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, addCar, dropCar, enter, callCar, onRoad, story, extra, ruhe, myCar: () => myCar, places: () => places,
+  alltag = makeAlltag({ train: () => train, zug2: () => zug2, G, me, cars, scene, cam, ren, optik, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, addCar, dropCar, enter, callCar, onRoad, story, extra, ruhe, myCar: () => myCar, places: () => places,
     heimSetzen(p) { const i = places.findIndex(q => /zuhause|daheim|home/i.test(q.n)); if (i >= 0) places[i] = p; else places.unshift(p); places = places.slice(0, 8); savePlaces(); },
     ziel(p) { if (p) aim(p); else { target = null; route = null; } }, strecke: () => target && route ? route.len : 0,
     aussteigen() { if (me.car) { me.car.vx = me.car.vz = me.car.f = 0; cockpit = false; leave(); } me.v = 0; }, camReset() { camP = null; }, schatten() { ren.shadowMap.autoUpdate = true; ren.shadowMap.needsUpdate = true; },
@@ -616,4 +611,4 @@ $('#padd').onclick = () => { const n = $('#pname').value.trim().slice(0, 24) || 
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') act.pause(); });
 window.claude?.hot?.snapshot?.(() => ({ cash: G.cash, wool: [...G.wool], done: G.done, q: G.q }));
 boot().catch(e => { $('#play').textContent = 'Laden fehlgeschlagen'; ladefehler(e); });
-if (location.hostname === 'localhost') window.dbg = { get rs() { return rs; }, get ruhe() { return ruhe; }, get leben() { return leben; }, optik, get stimmung() { return stimmung; }, scene, sun, sunV, G, me, cars, peds, act, get W() { return W; }, look, keys, inp, enter, startJob, world, addCar, cam, ren, get job() { return job; }, get target() { return target; }, get route() { return route; }, get places() { return places; }, get train() { return train; }, get spots() { return spots; }, get story() { return story; }, get extra() { return extra; }, get alltag() { return alltag; }, callCar, get myCar() { return myCar; }, endJob, crime, place };
+if (location.hostname === 'localhost') window.dbg = { get rs() { return rs; }, get ruhe() { return ruhe; }, get leben() { return leben; }, optik, get stimmung() { return stimmung; }, scene, sun, sunV, G, me, cars, peds, act, get W() { return W; }, look, keys, inp, enter, startJob, world, addCar, cam, ren, get job() { return job; }, get target() { return target; }, get route() { return route; }, get places() { return places; }, get train() { return train; }, get zug2() { return zug2; }, get spots() { return spots; }, get story() { return story; }, get extra() { return extra; }, get alltag() { return alltag; }, callCar, get myCar() { return myCar; }, endJob, crime, place };

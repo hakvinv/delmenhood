@@ -4,6 +4,7 @@ import { fernschatten } from './fernschatten.js';
 import { relief, facade, tiles, rooms } from './oberflaechen.js';
 import { teileNetz } from './sichtweite.js';
 import { rathaus, markthalle } from './rathaus.js';
+import { gleisbau } from './bahn.js';
 import { bahnhof, ersetzt, imBahnhof, dammHoehe } from './bahnhof.js';
 import { jutecenter, juteErsetzt, juteOhne, vorplatz, laedenNeu, ohneBaum } from './jute.js';
 import { makeBaeume, laubMat, strauch, LAUB } from './baeume.js';
@@ -595,9 +596,9 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   const slab = (r, y, t, c, cs) => { if (sarea(r) < 0) r.reverse(); db.poly(r, [], y, c); const V = r.map(p => new THREE.Vector2(p[0], p[1])); for (const f of THREE.ShapeUtils.triangulateShape(V, [])) { const [A, B, D] = f.map(i => [r[i][0], y - t, r[i][1]]); ((B[2] - A[2]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[2] - A[2])) > 0 ? db.tri(A, D, B, cs) : db.tri(A, B, D, cs); } for (let i = 0; i < r.length; i++) { const a = r[i], d = r[(i + 1) % r.length]; db.tri([a[0], y - t, a[1]], [a[0], y, a[1]], [d[0], y, d[1]], cs); db.tri([a[0], y - t, a[1]], [d[0], y, d[1]], [d[0], y - t, d[1]], cs); } };
   for (const t of by('t')) { const p = pts(t.p), y = t.y.map(v => v / 10); band(p, y.map(v => v + .22), 3.1, 0, sleeper); for (const o of [-.72, .72]) band(p, y.map(v => v + .34), .13, o, col.rail);
     for (let i = 0; i < p.length - 1; i++) if (t.d[i] === '1' && y[i] > 2) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, nx = -(d[1] - a[1]) / l * 2.35, nz = (d[0] - a[0]) / l * 2.35; slab([[a[0] - nx, a[1] - nz], [d[0] - nx, d[1] - nz], [d[0] + nx, d[1] + nz], [a[0] + nx, a[1] + nz]], (y[i] + y[i + 1]) / 2 + .18, .95, sleeper, steel); }
-    const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; }
+    const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; (W.gleise ||= []).push({ p, y, len }); if (t.s) band(p, y.map(v => v + .12), 5.4, 0, top); }
   const steige = []; for (const p of by('p')) if (p.y > 30) steige.push(pts(p.p)); else slab(pts(p.p), p.y / 10 + .15, .8, C('#b9b5ab'), con);
-  W.bahnhof = bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.jute = jutecenter(W, scene, { Buf, C, height, mobile, bl });
+  W.bahnhof = bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.bahn = gleisbau(W, scene, { Buf, C, height, mobile, U: by('u') }); W.jute = jutecenter(W, scene, { Buf, C, height, mobile, bl });
   if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.autohaus = autohaeuser(W, scene, { Buf, C, height, mobile, H: hot }); W.wegweiser = wegweiser(W, scene, { Buf, C, height, mobile, H: hot }); W.wache = wache(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); W.treff = treffpunkte(W, scene, { Buf, C, height, mobile, H: hot }); }
   for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; if (!imBahnhof((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 1)) W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
   // Zäune und Mauern vor einzelnen Häusern
