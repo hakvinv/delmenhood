@@ -31,3 +31,5 @@ export const tuete = mach((q, T) => { for (let i = 0; i < 9; i++) stoss(q, T + r
 export const spuelung = mach((q, T) => { stoss(q, T, 2.4, 900, .4, 'lowpass'); stoss(q, T + .2, 1.6, 2300, .18); ton(q, T + 1.6, 220, .6, .07, 'sine', 90); });
 export const pixel = mach((q, T, f = 520, bis = 780, d = .09) => ton(q, T, f, d, .07, 'square', bis));
 export const note = mach((q, T, f) => { ton(q, T, f, .55, .16, 'triangle'); ton(q, T, f * 2, .3, .04); });
+// Möwe: drei fallende Schreie
+export const moewe = mach((q, T, k = 1) => { for (let i = 0; i < 3; i++) { const t = T + i * .26, o = q.A.createOscillator(), b = q.A.createBiquadFilter(), a = q.A.createGain(), f = rr(.94, 1.08); o.type = 'sawtooth'; o.frequency.setValueAtTime(880 * f, t); o.frequency.linearRampToValueAtTime(1480 * f, t + .06); o.frequency.exponentialRampToValueAtTime(760 * f, t + .23); b.type = 'bandpass'; b.frequency.value = 1900; b.Q.value = 1.4; a.gain.setValueAtTime(.0001, t); a.gain.linearRampToValueAtTime(.2 * k, t + .03); a.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(b).connect(a).connect(q.out); o.start(t); o.stop(t + .27); } });

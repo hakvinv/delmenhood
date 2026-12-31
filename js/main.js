@@ -128,7 +128,7 @@ function stepCar(c, dt) {
   c.roll+=(lateral-c.roll)*(1-Math.exp(-dt*6.4));
   c.pit+=(-longitudinal*.0046-c.pit)*(1-Math.exp(-dt*7));
 }
-const edge = () => { if (!(G.edgeT > G.t)) { G.edgeT = G.t + 8; tip('Hier endet die Karte. Der Rest von Delmenhorst kommt später.', 4); } };
+const edge = () => { if (!(G.edgeT > G.t)) { G.edgeT = G.t + 8; tip(HEIM ? 'Hier endet die Karte. Der Rest von Delmenhorst kommt später.' : 'Hier endet die Karte.', 4); } };
 function walls(c) {
   const rad = c.S.w / 2 + .04, n = c.S.l > 8 ? 4 : 2;
   for (let i = 0; i < n; i++) { const [fx, fz] = fwd(c), o = (i / (n - 1) * 2 - 1) * (c.S.l / 2 - rad), p = { x: c.x + fx * o, z: c.z + fz * o, deck:c.deck }, sx = p.x, sz = p.z; let imp = 0; W.push(p, rad, (nx, nz) => { const vn = c.vx * nx + c.vz * nz; if (vn < 0) { c.vx -= nx * vn * 1.25; c.vz -= nz * vn * 1.25; c.vx *= .985; c.vz *= .985; imp = Math.max(imp, -vn); c.spin += clamp((nx * fz - nz * fx) * o * -vn * .06, -2, 2); } },c.lift||0); c.x += p.x - sx; c.z += p.z - sz; if (imp > 2) { hurt(c, imp); c.hit = G.t; } }
@@ -515,7 +515,7 @@ function hud(dt) {
 // ---------- Eigener Wagen: steht beim Start neben dir und kommt auf Zuruf
 let myCar = null; function callCar() {
   const ok = (x, z, yaw) => { for (const o of [-1.5, 0, 1.5]) { const p = { x: x + Math.sin(yaw) * o, z: z + Math.cos(yaw) * o }, q = { ...p }; W.push(q, 1.15); if (hyp(q.x - p.x, q.z - p.z) > .02 || W.inWater(p.x, p.z) || hyp(p.x - me.x, p.z - me.z) < 2) return false; } return !cars.some(c => c !== myCar && hyp(c.x - x, c.z - z) < 4.5); };
-  let b = null; W.nodes.forEach((n, i) => { if (hyp(n.x - me.x, n.z - me.z) > 90) return; for (const e of W.adj[i]) { if (e.c > 3) continue; const m = W.nodes[e.to], dx = (m.x - n.x) / e.len, dz = (m.z - n.z) / e.len, yaw = Math.atan2(dx, dz), o = laneCar(e); for (let d = 1; d < e.len; d += 2.5) { const x = n.x + dx * d - dz * o, z = n.z + dz * d + dx * o, q = hyp(x - me.x, z - me.z); if (q < 45 && (!b || q < b.q) && ok(x, z, yaw)) b = { x, z, yaw, q }; } } });
+  let b = KARTE.auto && !myCar ? { x: KARTE.auto[0], z: KARTE.auto[1], yaw: KARTE.auto[2], q: 0 } : null; W.nodes.forEach((n, i) => { if (hyp(n.x - me.x, n.z - me.z) > 90) return; for (const e of W.adj[i]) { if (e.c > 3) continue; const m = W.nodes[e.to], dx = (m.x - n.x) / e.len, dz = (m.z - n.z) / e.len, yaw = Math.atan2(dx, dz), o = laneCar(e); for (let d = 1; d < e.len; d += 2.5) { const x = n.x + dx * d - dz * o, z = n.z + dz * d + dx * o, q = hyp(x - me.x, z - me.z); if (q < 45 && (!b || q < b.q) && ok(x, z, yaw)) b = { x, z, yaw, q }; } } });
   if (!b || b.q > 16) for (let r = 3.5; r < 12 && !(b?.q <= 16); r += 1.5) for (let k = 0; k < 16; k++) { const a = me.yaw + k / 16 * 6.283, x = me.x + Math.sin(a) * r, z = me.z + Math.cos(a) * r; if (ok(x, z, me.yaw)) { b = { x, z, yaw: me.yaw, q: r }; break; } }
   if (!b) return false; if (myCar && cars.includes(myCar) && myCar !== me.car) dropCar(myCar); myCar = addCar('sport', b.x, b.z, b.yaw, { keep: 1, color: '#c8372d' }); return true;
 }
@@ -555,7 +555,7 @@ async function boot() {
     $('#district').add(new Option(name,name));
   }
   stimmung = makeStimmung(W, scene, touch); makeTrain(); ruhe = makeRuhe({ leben: () => leben, G, me, cars, scene, cam, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, extra, story, driveAI, enter, motorCar, laneCar, speed, spawnRoad, callCar, endJob, myCar: () => myCar, train: () => train, route: () => way ? route : null, job: () => job, camReset() { camP = null; }, scharf(v) { if (v) { G.q0 = G.q; G.q = 2; quality(); optik.level = 2; W.spiegel.value = 1; } else if (G.q0 !== undefined) { G.q = G.q0; G.q0 = undefined; quality(); } }, cockpit(v) { if (cockpit !== v) act.cockpit(); } }); leben = makeLeben({ G, me, peds, scene, cam, ren, snd, tip, msg, store, save, touch, W, extra, story, pay, night: () => night }); if (!W.hotspots) makeSigns(); drawPlaces();
-  alltag = makeAlltag({ train: () => train, zug2: () => zug2, G, me, cars, scene, cam, ren, optik, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, addCar, dropCar, enter, callCar, onRoad, story, extra, ruhe, myCar: () => myCar, places: () => places,
+  alltag = makeAlltag({ train: () => train, zug2: () => zug2, G, me, cars, scene, cam, ren, optik, snd, tip, msg, store, save, keys, inp, look, touch, W, pay, addCar, dropCar, enter, callCar, onRoad, story, extra, ruhe, myCar: () => myCar, places: () => places, job: () => job,
     heimSetzen(p) { const i = places.findIndex(q => /zuhause|daheim|home/i.test(q.n)); if (i >= 0) places[i] = p; else places.unshift(p); places = places.slice(0, 8); savePlaces(); },
     ziel(p) { if (p) aim(p); else { target = null; route = null; } }, strecke: () => target && route ? route.len : 0,
     aussteigen() { if (me.car) { me.car.vx = me.car.vz = me.car.f = 0; cockpit = false; leave(); } me.v = 0; }, camReset() { camP = null; }, schatten() { ren.shadowMap.autoUpdate = true; ren.shadowMap.needsUpdate = true; },
@@ -592,7 +592,7 @@ async function boot() {
     tip(touch ? 'Karte antippen und Ziel wählen.' : 'W/S Gas und Bremse · A/D lenken · M Ziel · R Radio · C Kamera',4);
   };
   show('#feier', HEIM); $('#feier').onclick = () => { b.onclick(); G.hour = 18.6; ruhe.setOn(true); ruhe.TUN.bank(); };
-  b.onclick = () => { snd.start(); show('#start', false); show('#hud', true); G.state = 'play'; const heimO = HEIM ? places[0] : null; if (heimO) { place(heimO.x, heimO.z); me.x = heimO.x; me.z = heimO.z; look.yaw = me.yaw = heimO.a || 0; } else { place(...KARTE.ziel); [me.x, me.z, look.yaw] = KARTE.start; me.yaw = look.yaw; } me.fig.visible = true; if (KARTE.ruhig) G.ruhe = true; else callCar(); if (myCar) look.yaw = Math.atan2(myCar.x - me.x, myCar.z - me.z); tip(KARTE.tipp ? KARTE.tipp[+touch] : touch ? 'Der rote Delme GT gehört dir: hingehen, „Rein“ tippen. Die Pistole ziehst du mit „Waffe“.' : 'Der rote Delme GT gehört dir, E steigt ein. Q zieht die Pistole, Mausklick schießt.', 8); };
+  b.onclick = () => { snd.start(); show('#start', false); show('#hud', true); G.state = 'play'; const heimO = HEIM ? places[0] : null; if (heimO) { place(heimO.x, heimO.z); me.x = heimO.x; me.z = heimO.z; look.yaw = me.yaw = heimO.a || 0; } else { place(...KARTE.ziel); [me.x, me.z, look.yaw] = KARTE.start; me.yaw = look.yaw; } me.fig.visible = true; if (KARTE.ruhig) G.ruhe = true; if (!KARTE.ruhig || KARTE.auto) callCar(); if (myCar && !KARTE.auto) look.yaw = Math.atan2(myCar.x - me.x, myCar.z - me.z); tip(KARTE.tipp ? KARTE.tipp[+touch] : touch ? 'Der rote Delme GT gehört dir: hingehen, „Rein“ tippen. Die Pistole ziehst du mit „Waffe“.' : 'Der rote Delme GT gehört dir, E steigt ein. Q zieht die Pistole, Mausklick schießt.', 8); };
 }
 $('#cab').onclick=act.cockpit; $('#lim').onclick=act.limiter;
 snd.mix(store.levels,store.station);

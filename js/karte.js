@@ -3,7 +3,9 @@
 import { holen } from './stabil.js';
 export const KARTEN = {
   delmenhorst: { id: 'delmenhorst', n: 'Delmenhorst', t: 'Die ganze Stadt', start: [-14, -268, Math.PI], ziel: [-14, -262] },
-  huchting: { id: 'huchting', bald: 1, n: 'Huchting', t: 'Roland-Center, Kirchhuchting, Sodenmattsee', land: 'Bremen-Huchting', tipp: ['Dein Delme GT hat es über die Stadtgrenze geschafft. E steigt ein, M öffnet die Karte.', 'Dein Delme GT hat es über die Stadtgrenze geschafft. Hingehen, „Rein“ tippen.'], start: [7480, 180, 0], ziel: [7480, 180] },
+  huchting: { id: 'huchting', n: 'Huchting', t: 'Roland-Center, Läden, Sodenmattsee', land: 'Bremen-Huchting', tipp: ['Vor dir liegt das Einkaufszentrum, zwei Etagen, rein durch die Glastür. Dein Auto steht daneben.', 'Vor dir liegt das Einkaufszentrum, zwei Etagen, rein durch die Glastür. Dein Auto steht daneben.'], start: [7551.6, 175.2, .27], ziel: [7551.6, 178], ruhig: 1, auto: [7568.6, 183.4, 1.84], menue: 'Roland-Center',
+    rad: [[7545, 186], [7567, 180], [7480, 212], [7640, 292], [7030, 640], [6700, 210], [6250, 700], [7460, -130], [5990, 690], [6474, -232]],
+    enten: [6230, 6440, -110, 130], see: [6150, 6531, -160, 188], orte: [[7535, 176], [7040, 640], [7470, -120], [6184, -44], [7655, 300]], steg: [6209, 11] },
   uni: { id: 'uni', n: 'Uni Bremen', t: 'Boulevard, Mensa, Bib, Fallturm', land: 'Bremen · Boulevard bis Fallturm', tipp: ['Durch die Glashalle oder über die Treppe geht es hoch auf den Boulevard.', 'Durch die Glashalle oder über die Treppe geht es hoch auf den Boulevard.'], start: [14917, -6421, 2.45], ziel: [14917, -6421], ruhig: 1, menue: 'Fallturm',
     rad: [[14898, -6430], [14899.5, -6432], [14975, -6470], [15040, -6340], [14850, -6420], [15170, -6330], [14905, -6530], [15110, -6240], [15250, -6700], [14460, -6290]],
     enten: [14760, 14880, -6440, -6370], orte: [[14921, -6420], [14870, -6410], [15120, -6345], [15010, -6300], [14960, -6240]], steg: [14830, -6400] }
@@ -34,8 +36,10 @@ export const ebene = () => ({ etage: () => 0, decke: () => 0, drin: () => false,
 export const ohneStory = ({ store }) => { store.save = () => { }; return { S: { ch: store.ch || 0, bag: 0, gun: 0, out: false, beer: 0, cd: 0, mag: 0, rel: 0, foes: [], shots: [], cust: [], cans: [], cast: {}, job: null, van: null }, P: {}, K: [], LAP: [], talk() { }, gunHud() { }, JOB: () => ({ t: '', need: '' }), go() { }, step() { }, camera() { }, nearBy: () => null, fire() { }, toggle() { }, info: () => '', school: () => null, adv() { }, talkOn: () => false, done: false, start: null }; };
 // Zeile „Karte“ auf Startseite und Pause. Gewechselt wird sofort, die Stadt lädt dann frisch
 export const fakten = n => `${n.toLocaleString('de-DE')} Gebäude. Häuser, Höhen und Luftbild: Landesamt GeoInformation Bremen (CC BY 4.0). Straßen und Wege: OpenStreetMap. Das Gelände ist hier vereinfacht eben. Läden, Räume und Sprüche sind erfunden.`;
+// Stil gleich zu Beginn laden, sonst stehen die Kartenknöpfe kurz nackt da
+const stil = document.createElement('link'), gestylt = new Promise(ok => { stil.onload = stil.onerror = ok; }); stil.rel = 'stylesheet'; stil.href = 'alltag.css' + (window.STAND?.['alltag.css'] ? '?v=' + window.STAND['alltag.css'] : ''); document.head.append(stil);
 function kartenwahl(nach, klasse) {
-  if (!nach) return; const d = document.createElement('div'); d.className = 'karten ' + klasse; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Karte wählen');
+  if (!nach) return; const d = document.createElement('div'); d.style.visibility = 'hidden'; gestylt.then(() => { d.style.visibility = ''; }); d.className = 'karten ' + klasse; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Karte wählen');
   for (const k of Object.values(KARTEN)) { if (k.bald) continue; const b = document.createElement('button'), t = document.createElement('b'), s = document.createElement('small'); t.textContent = k.n; s.textContent = k.t; b.append(t, s); if (k === KARTE) { b.className = 'an'; b.setAttribute('aria-current', 'true'); } b.addEventListener('click', () => { if (k !== KARTE) { d.classList.add('laedt'); reisen(k.id); } }); d.append(b); }
   nach.after(d);
 }
@@ -43,4 +47,4 @@ document.querySelector('#play')?.addEventListener('click', () => { try { session
 kartenwahl(document.querySelector('#start .launch'), 'start'); kartenwahl(document.querySelector('#pause .row'), 'pause');
 document.body.classList.toggle('ruhig', !!KARTE.ruhig);
 if (!HEIM) { const p = document.querySelector('#ruheP p'); if (p) p.textContent = `Im Feierabend gibt es keine Uhr. Nur dich und ${KARTE.n}.`; }
-if (reise?.wie === 'bahn') { const h = document.querySelector('#start h1'), p = document.querySelector('#start .sign p'), u = KARTE.id === 'uni'; if (h && p) { h.textContent = u ? 'Linie 6' : 'RS3'; p.textContent = 'Nächster Halt: ' + (u ? 'Universität/Zentralbereich' : 'Delmenhorst'); } } else if (!HEIM) { const p = document.querySelector('#start .sign p'); if (p) p.textContent = KARTE.land; }
+if (reise?.wie === 'auto') { document.body.classList.add('rueber'); const h = document.querySelector('#start h1'), p = document.querySelector('#start .sign p'); if (h && p) { h.textContent = HEIM ? 'Delmenhorst' : 'Bremen'; p.textContent = HEIM ? 'Niedersachsen' : 'Huchting'; } } else if (reise?.wie === 'bahn') { const h = document.querySelector('#start h1'), p = document.querySelector('#start .sign p'), u = KARTE.id === 'uni'; if (h && p) { h.textContent = u ? 'Linie 6' : 'RS3'; p.textContent = 'Nächster Halt: ' + (u ? 'Universität/Zentralbereich' : 'Delmenhorst'); } } else if (!HEIM) { const p = document.querySelector('#start .sign p'); if (p) p.textContent = KARTE.land; }

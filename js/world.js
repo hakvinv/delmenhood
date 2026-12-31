@@ -7,6 +7,7 @@ import { rathaus, markthalle } from './rathaus.js';
 import { gleisbau } from './bahn.js';
 import { HEIM, KARTE, ebene, ersatzorte } from './karte.js';
 import { campus } from './campus.js';
+import { huchting } from './huchting.js';
 import { bahnhof, ersetzt, imBahnhof, dammHoehe } from './bahnhof.js';
 import { jutecenter, juteErsetzt, juteOhne, vorplatz, laedenNeu, ohneBaum } from './jute.js';
 import { makeBaeume, laubMat, strauch, LAUB } from './baeume.js';
@@ -564,7 +565,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
           if (b.k !== 3 && lo > 2.4 && Math.abs(a[2] - d[2]) < .05 && l > 1.2 && Math.max(...R.flat().map(p => p[2])) - lo > .6) { k.w.K = [0, -1, 0, -1]; const y = a[2] + .03, o = .34, X = (p, u, h) => [p[0] + nx * u, h, p[1] + nz * u], T = (A, B, D, c) => s > 0 ? k.w.tri(A, B, D, c) : k.w.tri(A, D, B, c); T(X(a, o, y - .2), X(a, o, y), X(d, o, y), zinc); T(X(a, o, y - .2), X(d, o, y), X(d, o, y - .2), zinc); T(X(a, o, y), X(a, 0, y), X(d, 0, y), zinc); T(X(a, o, y), X(d, 0, y), X(d, o, y), zinc); T(X(a, 0, y - .2), X(a, o, y - .2), X(d, o, y - .2), soff); T(X(a, 0, y - .2), X(d, o, y - .2), X(d, 0, y - .2), soff); k.w.K = [kd, -1, 0, -1]; }
           if (LD) for (const q of LD) { // Schaufensterfront als flacher Vorbau an der echten Ladenposition
             const p0 = q.s[0] / l, p1 = (q.s[0] + q.s[1]) / l, h = Math.min(3, lo - .1), A = (t, o, y) => [a[0] + dx * t + nx * o, y, a[1] + dz * t + nz * o], F2 = (x, y, z) => { k.w.tri(x, y, z, anth); k.w.tri(x, z, y, anth); };
-            k.w.K = [kd, st, 1 + auslage(q.k), -1]; lift = .18; quad(k.w, p0, p1, 0, h, h, 0, 0, Math.max(1, Math.round(q.s[1] / 3)), 1); lift = 0; k.w.K = [0, -1, 0, -1];
+            k.w.K = [kd, st < 0 && W.karte ? 2 : st, 1 + auslage(q.k), -1]; lift = .18; quad(k.w, p0, p1, 0, h, h, 0, 0, Math.max(1, Math.round(q.s[1] / 3)), 1); lift = 0; k.w.K = [0, -1, 0, -1];
             for (const t of [p0, p1]) { F2(A(t, 0, 0), A(t, .18, 0), A(t, .18, h)); F2(A(t, 0, 0), A(t, .18, h), A(t, 0, h)); } F2(A(p0, 0, h), A(p1, 0, h), A(p1, .26, h)); F2(A(p0, 0, h), A(p1, .26, h), A(p0, .26, h)); k.w.K = [kd, -1, 0, -1]; }
           if(!again && !ri) detail.record(a,d,nx,nz,l,lo,st,a===door,b.k,shop||!!LD,base,gaps(a,d,l));
           const at = t => a[2] + (d[2] - a[2]) * t, G2 = gaps(a, d, l); let t0 = 0; const span = (p, q, y0) => { if (q - p < .002) return; const w = (q - p) * l, win = b.k !== 3 && b.f !== 'c9beac' && w > 1.7 && lo - y0 > 2.3, nu = Math.max(1, Math.round(w / 3)), nv = Math.max(1, Math.round((lo - y0) / 3)); if (win && b.k === 1) { // Kirchen: hohe Bogenfenster, am Turm Schallöffnungen
@@ -602,7 +603,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     for (let i = 0; i < p.length - 1; i++) if (t.d[i] === '1' && y[i] > 2) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, nx = -(d[1] - a[1]) / l * 2.35, nz = (d[0] - a[0]) / l * 2.35; slab([[a[0] - nx, a[1] - nz], [d[0] - nx, d[1] - nz], [d[0] + nx, d[1] + nz], [a[0] + nx, a[1] + nz]], (y[i] + y[i + 1]) / 2 + .18, .95, sleeper, steel); }
     const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; (W.gleise ||= []).push({ p, y, len }); if (t.s) band(p, y.map(v => v + .12), 5.4, 0, top); }
   const steige = []; for (const p of by('p')) if (p.y > 30) steige.push(pts(p.p)); else slab(pts(p.p), p.y / 10 + .15, .8, C('#b9b5ab'), con);
-  W.bahnhof = !HEIM ? KARTE.id === 'uni' ? campus(W, scene, { Buf, C, height, mobile }) : ebene() : bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.bahn = gleisbau(W, scene, { Buf, C, height, mobile, U: by('u') }); W.jute = !HEIM ? { step() { } } : jutecenter(W, scene, { Buf, C, height, mobile, bl });
+  W.bahnhof = !HEIM ? KARTE.id === 'uni' ? campus(W, scene, { Buf, C, height, mobile }) : KARTE.id === 'huchting' ? huchting(W, scene, { Buf, C, height, mobile }) : ebene() : bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.bahn = gleisbau(W, scene, { Buf, C, height, mobile, U: by('u') }); W.jute = !HEIM ? { step() { } } : jutecenter(W, scene, { Buf, C, height, mobile, bl });
   if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.autohaus = autohaeuser(W, scene, { Buf, C, height, mobile, H: hot }); W.wegweiser = wegweiser(W, scene, { Buf, C, height, mobile, H: hot }); W.wache = wache(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); W.treff = treffpunkte(W, scene, { Buf, C, height, mobile, H: hot }); }
   for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; if (!imBahnhof((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 1)) W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
   // Zäune und Mauern vor einzelnen Häusern
