@@ -72,6 +72,7 @@ export function stadtleben(X,S,leben,orte){
       if(dist(p)>3)route(name,p,note);
       else choice(name,me.car?'Erst aussteigen':note,me.car?null:()=>{close();orte.work(p)});
     }
+    if(leben.pruefungIn()===0 && l.geprueft!==S.tag)route('Prüfung schreiben',orte.schule,l.wissen+' % gelernt');
     if(orte.moebel&&dist(orte.moebel)>3)route('Möbel kaufen',orte.moebel,'Für dein Zimmer');
     route('Zur Graft',orte.park,'Angeln, rudern, ausruhen');
     choice('Tag planen','Wohnort wählen, zur Schule oder zur Uni',()=>{dialog.close();orte.plan()});
