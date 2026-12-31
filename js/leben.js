@@ -13,7 +13,7 @@ export function makeLeben(X) {
   const gesehen = (x, z) => { const a = x - cam.position.x, b = z - cam.position.z, d = hyp(a, b); const v = cam.getWorldDirection(gv); return d < 95 && (a * v.x + b * v.z) / (d || 1) > .45; }, gv = new THREE.Vector3();
 
   // ---------- Tauben: ein Trupp, der zum nächsten Platz gehört
-  const ORTE = [[-66, 200], [-14, -246], [20, 150], [-20, 60], [-60, 236]].map(([x, z]) => { const n = W.nodes[W.nearest(x, z, W.cop)]; return hyp(n.x - x, n.z - z) < 25 ? { x, z } : { x: n.x, z: n.z }; });
+  const ORTE = (W.karte?.orte || [[-66, 200], [-14, -246], [20, 150], [-20, 60], [-60, 236]]).map(([x, z]) => { const n = W.nodes[W.nearest(x, z, W.cop)]; return hyp(n.x - x, n.z - z) < 25 ? { x, z } : { x: n.x, z: n.z }; });
   const NT = touch ? 16 : 34; const tg = (() => {
     const rumpf = [ei(.062, .06, .115, 0, .115, 0, '#8d949d', -.18), ei(.036, .04, .04, 0, .205, .1, '#5b6a74'), ei(.044, .06, .045, 0, .165, .075, '#4f7a6c', .3), kasten(.012, .012, .035, 0, .2, .148, '#3a332e'), kasten(.07, .012, .1, 0, .1, -.14, '#5a6069', .15), kasten(.01, .06, .01, .022, .03, .01, '#c25a4c'), kasten(.01, .06, .01, -.022, .03, .01, '#c25a4c')], g0 = merge(rumpf), n0 = g0.attributes.position.count;
     const fl = s => { const g = new THREE.BufferGeometry(), a = .05 * s, b = .29 * s; g.setAttribute('position', new THREE.Float32BufferAttribute([a, .14, .06, b, .14, -.02, a, .14, -.09, b, .14, -.02, b * .8, .14, -.1, a, .14, -.09], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill([0, 1, 0]).flat(), 3)); return bunt(g, '#aab0b8'); };

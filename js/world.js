@@ -5,6 +5,8 @@ import { relief, facade, tiles, rooms } from './oberflaechen.js';
 import { teileNetz } from './sichtweite.js';
 import { rathaus, markthalle } from './rathaus.js';
 import { gleisbau } from './bahn.js';
+import { HEIM, KARTE, ebene, ersatzorte } from './karte.js';
+import { campus } from './campus.js';
 import { bahnhof, ersetzt, imBahnhof, dammHoehe } from './bahnhof.js';
 import { jutecenter, juteErsetzt, juteOhne, vorplatz, laedenNeu, ohneBaum } from './jute.js';
 import { makeBaeume, laubMat, strauch, LAUB } from './baeume.js';
@@ -285,7 +287,7 @@ function extras(W, scene, roads, plaza, laeden, mobile) {
   { // Marktstände auf dem Rathausplatz
     for (const [x, z, a, c] of [[-54, 178, .35, '#e0b52c'], [-66, 186, .35, '#3fa7a4'], [-76, 214, .5, '#b8433a'], [-86, 226, .5, '#e9e4d6']]) { const c1 = C(c); box(D, x, z, .1, 1, 2.6, .9, a, C('#2f6a45')); box(D, x, z, 1, 1.15, 2.6, .9, a, wood); for (const u of [-2.5, 2.5]) for (const v of [-.8, .8]) { const X = x + u * Math.cos(a) + v * Math.sin(a), Z = z - u * Math.sin(a) + v * Math.cos(a); box(D, X, Z, 0, 2.5, .04, .04, a, steel); } box(D, x, z, 2.45, 2.62, 3.1, 1.7, a, c1); W.walls.addSeg({ x1: x - 2.6 * Math.cos(a), z1: z + 2.6 * Math.sin(a), x2: x + 2.6 * Math.cos(a), z2: z - 2.6 * Math.sin(a), h: 1.6 }, 1.5); }
   }
-  landmarks(W, scene, { THREE, Buf, box, tube, C });
+  if (HEIM) landmarks(W, scene, { THREE, Buf, box, tube, C });
   W.laeden = makeLaeden(W, scene, laeden, mobile, { box, D, C });
   { const o = new THREE.Mesh(D.geo(), W.plainMat); o.castShadow = o.receiveShadow = true; scene.add(o); }
   // Übrige Schaufenster im Kern ohne Laden in den Kartendaten: frei erfundene Namen
@@ -305,6 +307,8 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   const mb = by('m')[0].b; W.b = { x0: mb[0] / 10, z0: mb[1] / 10, x1: mb[2] / 10, z1: mb[3] / 10 };
   const ml = by('m')[0].l || mb, luft = { x0: ml[0] / 10, z0: ml[1] / 10, x1: ml[2] / 10, z1: ml[3] / 10 };
   for (const l of by('l')) W.land[l.n] = { x: l.p[0] / 10, z: l.p[1] / 10 };
+
+  if (!HEIM) { W.karte = KARTE; ersatzorte(W.land); }
 
   // --- Boden: eine einzige Fläche, in Malreihenfolge übereinander
   // Jede Ebene bleibt in Malreihenfolge. Die GPU bekommt nur sichtbare Kacheln.
@@ -490,7 +494,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     W.chunks.push({x:center.x,z:center.z,o:m,pad:radius+25});
     surfaces.delete(key);
   }
-  W.photos = []; for (const a of [0, 1]) for (const b of [0, 1]) { const w = (luft.x1 - luft.x0) / 2, h = (luft.z1 - luft.z0) / 2, g = new THREE.PlaneGeometry(w, h, mobile ? 48 : 100, mobile ? 48 : 100).rotateX(-Math.PI / 2).translate(luft.x0 + w * (a + .5), 0, luft.z0 + h * (b + .5)), m = gm.clone(); m.defaultAttributeValues=gm.defaultAttributeValues; m.onBeforeCompile = gm.onBeforeCompile; m.vertexColors = false; const t = new THREE.TextureLoader().load(`luft_${a}${b}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; lay(g, m, -12); }
+  W.photos = []; for (const a of HEIM ? [0, 1] : []) for (const b of [0, 1]) { const w = (luft.x1 - luft.x0) / 2, h = (luft.z1 - luft.z0) / 2, g = new THREE.PlaneGeometry(w, h, mobile ? 48 : 100, mobile ? 48 : 100).rotateX(-Math.PI / 2).translate(luft.x0 + w * (a + .5), 0, luft.z0 + h * (b + .5)), m = gm.clone(); m.defaultAttributeValues=gm.defaultAttributeValues; m.onBeforeCompile = gm.onBeforeCompile; m.vertexColors = false; const t = new THREE.TextureLoader().load(`luft_${a}${b}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; lay(g, m, -12); }
 
   // --- Häuser
   W.night = { value: 0 }; W.wallMat = wallMaterial(W.night,W.wet,mobile,far);
@@ -574,7 +578,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   c.done = 1; if (again) { W.walls.addSeg = addSeg; W.shops.length = nShop; }
   if (k.w.i.length) { const s = new THREE.Mesh(liftGeometry(k.w.geo(),height,bases), W.wallMat); s.userData.grounded=true; s.castShadow = s.receiveShadow = true; scene.add(s); W.chunks.push(c.e = { x: c.x, z: c.z, o: s }); }
   };
-  rathaus(W, scene, { Buf, C, height, recs: RH });
+  if (HEIM) rathaus(W, scene, { Buf, C, height, recs: RH });
   { const mh = bl.find(b => b.k === 4 && b.r.length === 1 && b.r[0][0][2] === 71 && Math.hypot((b.o[0] + b.r[0][0][0]) / 10 + 123.2, (b.o[1] + b.r[0][0][1]) / 10 - 179.3) < 2); if (mh) markthalle(W, scene, { Buf, C, height, rec: mh }); }
   // Mitte (mit den Ladenschildern) sofort und dauerhaft, der Rest wird nachgeladen
   for (const c of ch.values()) if (Math.abs(c.x) < 520 && Math.abs(c.z) < 470) { build(c); c.keep = 1; }
@@ -598,7 +602,7 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
     for (let i = 0; i < p.length - 1; i++) if (t.d[i] === '1' && y[i] > 2) { const a = p[i], d = p[i + 1], l = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, nx = -(d[1] - a[1]) / l * 2.35, nz = (d[0] - a[0]) / l * 2.35; slab([[a[0] - nx, a[1] - nz], [d[0] - nx, d[1] - nz], [d[0] + nx, d[1] + nz], [a[0] + nx, a[1] + nz]], (y[i] + y[i + 1]) / 2 + .18, .95, sleeper, steel); }
     const len = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0); if (y.some((v, i) => v > 4 && Math.hypot(p[i][0] + 20, p[i][1] + 312) < 40) && (!W.rail || len > W.rail.len)) W.rail = { p, y, len }; (W.gleise ||= []).push({ p, y, len }); if (t.s) band(p, y.map(v => v + .12), 5.4, 0, top); }
   const steige = []; for (const p of by('p')) if (p.y > 30) steige.push(pts(p.p)); else slab(pts(p.p), p.y / 10 + .15, .8, C('#b9b5ab'), con);
-  W.bahnhof = bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.bahn = gleisbau(W, scene, { Buf, C, height, mobile, U: by('u') }); W.jute = jutecenter(W, scene, { Buf, C, height, mobile, bl });
+  W.bahnhof = !HEIM ? KARTE.id === 'uni' ? campus(W, scene, { Buf, C, height, mobile }) : ebene() : bahnhof(W, scene, { Buf, C, height, mobile, steige }); W.bahn = gleisbau(W, scene, { Buf, C, height, mobile, U: by('u') }); W.jute = !HEIM ? { step() { } } : jutecenter(W, scene, { Buf, C, height, mobile, bl });
   if (hot) { W.parkautos = parkautos(W, scene, hot, height, mobile); W.maerkte = maerkte(W, scene, { Buf, C, height, mobile, H: hot }); W.autohaus = autohaeuser(W, scene, { Buf, C, height, mobile, H: hot }); W.wegweiser = wegweiser(W, scene, { Buf, C, height, mobile, H: hot }); W.wache = wache(W, scene, { Buf, C, height, mobile, H: hot }); W.hotspots = hotspots(W, scene, { Buf, C, height, mobile, H: hot }); W.neubau = neubau(W, scene, { Buf, C, height, mobile, H: hot }); W.treff = treffpunkte(W, scene, { Buf, C, height, mobile, H: hot }); }
   for (const k of by('k')) { const r = pts(k.p); r.forEach((a, i) => { const d = r[(i + 1) % r.length]; if (!imBahnhof((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 1)) W.walls.addSeg({ x1: a[0], z1: a[1], x2: d[0], z2: d[1], h: 2.4 }, 1.5); }); }
   // Zäune und Mauern vor einzelnen Häusern
