@@ -207,4 +207,25 @@ export const rain = k => { if (!A) return; rnG ||= loop('bandpass', 2600, .5, bu
 export const rotor = k => { if (!A) return; if (!roG) { roG = loop('lowpass', 260, 1, master); const l = A.createOscillator(), m = A.createGain(), t = A.createGain(); l.type = 'sawtooth'; l.frequency.value = 13; m.gain.value = .6; roG.disconnect(); roG.connect(t).connect(master); t.gain.value = .6; l.connect(m).connect(t.gain); l.start(); } roG.gain.setTargetAtTime(k * .8, now(), .2); };
 export const thunder = d => { if (A) { const T = now() + d; burst(T, .35, 1400, .5 / (1 + d * .4), 'lowpass', master); burst(T + .1, 2.8, 160, .9 / (1 + d * .3), 'lowpass', master); burst(T + .9, 2, 110, .6, 'lowpass', master); } };
 export const bike = () => { if (A) for (const t of [0, .16]) { tone(now() + t, 2350, .5, .12, 'sine', master); tone(now() + t, 3120, .4, .07, 'sine', master); } };
+
+// Frühe Reflexionen an Betonwänden. Nur der Motorbus speist die Verzögerung.
+let room;
+export function underpass(cover){
+  if(!A || (!room && cover<.01))return;
+  if(!room){
+    const send=A.createGain(),filter=A.createBiquadFilter();
+    filter.type='lowpass';filter.frequency.value=1850;
+    send.gain.value=0;
+    drive.connect(send).connect(filter);
+    for(const [seconds,pan,level] of [[.023,-.54,.30],[.041,.54,.24],[.078,.12,.14]]){
+      const delay=A.createDelay(.1),p=A.createStereoPanner(),gain=A.createGain();
+      delay.delayTime.value=seconds;p.pan.value=pan;gain.gain.value=level;
+      filter.connect(delay).connect(p).connect(gain).connect(output);
+    }
+    room=send;
+  }
+  if(Math.abs((room.last||0)-cover)<.003)return;
+  room.gain.setTargetAtTime(cover,A.currentTime,.034);
+  room.last=cover;
+}
 export const roh = () => A && A.state === 'running' ? { A, out: master, noise } : null; // Zugang für klang.js

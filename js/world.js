@@ -1,3 +1,4 @@
+import { weatherRoof, roofShader } from './wetterdach.js';
 import { bridges, groundRoads } from './bruecken.js';
 import {curbs} from './bordstein.js';
 import { fernschatten } from './fernschatten.js';
@@ -247,8 +248,11 @@ const GROUND = `float rf=0.;float px=max(length(dFdx(vW)),length(dFdy(vW)));int 
   if(gw>0.){float fd=1.-smoothstep(.006,.03,px),fm=1.-smoothstep(.03,.2,px);float b=ns(vW*vec2(46.,19.))*.6+ns(vW.yx*vec2(38.,16.)+7.)*.6,m=ns(vW*1.7)*.5+ns(vW*5.3+9.)*.5;gc*=mix(1.,.80+.40*m,fm*gw);gc*=mix(1.,.66+.60*b,fd*gw);gc=mix(gc,vec3(.62,.62,.45),fd*gw*step(.9993,hs(floor(vW*34.))));}
   if(gk==0&&gw<1.){float r=floor(vW.y/.1),fd=1.-smoothstep(.016,.05,px),z=step(.52,ns(vW*.045+4.));vec2 q=vec2(vW.x/.2+.5*mod(r,2.),vW.y/.1),f=fract(q);float st=(.93+.14*hs(floor(q)))*(1.-.30*cov(min(min(f.x,1.-f.x)*.2,min(f.y,1.-f.y)*.1),.004,px));float er=smoothstep(1.4,2.,gc.r/(gc.b+.001)),fl=1.-smoothstep(.01,.05,px);vec3 er3=vec3(.86+.28*ns(vW*3.1))*mix(1.,.7+.6*hs(floor(vW*23.)),fl);er3*=mix(vec3(1.),vec3(1.35,1.05,.7),fl*step(.93,hs(floor(vW*13.)+3.)));gc*=mix(vec3(1.),mix(vec3(mix(.92+.16*ns(vW*9.),mix(1.,st,fd),z)*(.94+.12*ns(vW*.6))),er3,er),1.-gw);}
   if(gk==6){vec2 q=vW*.9;float a=ns(q+vec2(uTi*.5,uTi*.3)),b=ns(q*2.3-vec2(uTi*.6,-uTi*.4)),rp=(a*.6+b*.4)-.5;float up=abs(normalize(vViewPosition).y);float fr=pow(1.-clamp(up+rp*.2,0.,1.),2.4)*(.62+.38*smoothstep(.25,.75,ns(vW*vec2(.045,.06)+rp*.5)));gc=vec3(.035,.075,.065)*(.8+.7*a);totalEmissiveRadiance+=uWc*(.05+.52*fr+.10*smoothstep(.22,.36,rp)*(1.-smoothstep(.05,.5,px)));rf=.94;}
-  if(uSnow>.01&&gk!=6){float sn=ns(vW*.13)*.5+ns(vW*.9)*.32+ns(vW*5.)*.18,c=gk==1?.62*smoothstep(.5,.78,sn)*uSnow:smoothstep(gk==0?.18:.5,gk==0?.55:.95,uSnow*(.5+sn));vec3 w=vec3(.60,.65,.74)*(.88+.16*ns(vW*11.)+.05*ns(vW*47.));w+=.5*step(.9988,hs(floor(vW*55.)))*(1.-smoothstep(.01,.04,px));gc=mix(gc,w,c);}
-  if(uWet>.01&&gk!=6){float pu=smoothstep(.52,.72,ns(vW*.55)*.7+ns(vW*2.3)*.3),hd=gk>0?1.:.35,fr=pow(1.-abs(normalize(vViewPosition).y),3.);float k=uWet*hd;gc*=1.-.42*k;totalEmissiveRadiance+=uWc*k*(.05+.30*fr+pu*(.10+.38*fr));rf=k*(gk>0?.34+.62*pu:.5*pu);}
+  float exposed=1.;
+  if(gk==9)exposed=0.;
+  else if((uWet>.01||uSnow>.01)&&gk!=6)exposed=1.-shelter(vec3(vW.x,vHeight,vW.y));
+  if(uSnow>.01&&gk!=6&&exposed>.01){float sn=ns(vW*.13)*.5+ns(vW*.9)*.32+ns(vW*5.)*.18,c=gk==1?.62*smoothstep(.5,.78,sn)*uSnow:smoothstep(gk==0?.18:.5,gk==0?.55:.95,uSnow*(.5+sn));vec3 w=vec3(.60,.65,.74)*(.88+.16*ns(vW*11.)+.05*ns(vW*47.));w+=.5*step(.9988,hs(floor(vW*55.)))*(1.-smoothstep(.01,.04,px));gc=mix(gc,w,c*exposed);}
+  if(uWet>.01&&gk!=6){float pu=smoothstep(.52,.72,ns(vW*.55)*.7+ns(vW*2.3)*.3),hd=gk>0?1.:.35,fr=pow(1.-abs(normalize(vViewPosition).y),3.);float k=uWet*hd*exposed;gc*=1.-.42*k;totalEmissiveRadiance+=uWc*k*(.05+.30*fr+pu*(.10+.38*fr));rf=k*(gk>0?.34+.62*pu:.5*pu);}
   diffuseColor.rgb=gc;`;
 // Straßenmöbel und Schilder entlang der Einkaufsstraßen, dazu Markthalle und Kletterturm (Maße nach Fotos geschätzt)
 function extras(W, scene, roads, plaza, laeden, mobile) {
@@ -463,12 +467,13 @@ export function buildWorld(scene, data, mobile, height, tiles, laeden = [], moeb
   const gm = new THREE.MeshLambertMaterial({ vertexColors: true, depthTest: true, depthWrite: false });
   gm.defaultAttributeValues={aG:[0],roadUV:[0,0,0]};
   W.snow = SNOW; W.spiegel = { value: 0 };
-  gm.onBeforeCompile = s => { far?.shader(s); s.uniforms.uSnow = SNOW; s.uniforms.uRf = W.spiegel; s.uniforms.uWet = W.wet; s.uniforms.uTi = W.time; s.uniforms.uWc = W.wetCol;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 roadUV;varying vec3 vRoad;attribute float aG;varying float vG;varying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position.xz;vG=aG;vRoad=roadUV;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoad;uniform float uWet,uTi,uSnow,uRf;uniform vec3 uWc;varying float vG;varying vec2 vW;float cov(float d,float hw,float p){return clamp((hw-d)/p+.5,0.,1.)*min(1.,2.*hw/p);}float hs(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}')
+  gm.onBeforeCompile = s => { far?.shader(s); Object.assign(s.uniforms,W.roof.uniforms); s.uniforms.uSnow = SNOW; s.uniforms.uRf = W.spiegel; s.uniforms.uWet = W.wet; s.uniforms.uTi = W.time; s.uniforms.uWc = W.wetCol;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHeight;attribute vec3 roadUV;varying vec3 vRoad;attribute float aG;varying float vG;varying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeight=position.y;vW=position.xz;vG=aG;vRoad=roadUV;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n'+roofShader+'varying float vHeight;varying vec3 vRoad;uniform float uWet,uTi,uSnow,uRf;uniform vec3 uWc;varying float vG;varying vec2 vW;float cov(float d,float hw,float p){return clamp((hw-d)/p+.5,0.,1.)*min(1.,2.*hw/p);}float hs(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}')
       .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_MAP\n{float gx=diffuseColor.g-max(diffuseColor.r,diffuseColor.b)*.985;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.83,.82,.80),smoothstep(.012,-.03,gx)*.72);}\n#endif\ndiffuseColor.rgb*=.82+.22*ns(vW*.09)+.13*ns(vW*1.7);\n'+GROUND).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=1.-rf*uRf;');
   };
   W.levels=bridges(W,scene,roads,spans,gm);
+  W.roof=weatherRoof(W.levels);
   const lay = (geo, mat, o) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = o; m.receiveShadow = true; m.frustumCulled = true; scene.add(m); };
   W.luft = luft; W.tiles = tiles; const tileUpdate=landTiles(scene,tiles,gm,height);
   const grass=gm.clone();

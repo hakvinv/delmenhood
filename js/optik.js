@@ -1,3 +1,4 @@
+import { windscreen } from './scheibe.js';
 import * as THREE from 'three';
 
 // Nachbearbeitung in einem Rutsch: Kontaktschatten, Leuchten, Sonnenstrahlen, Farbstimmung.
@@ -153,14 +154,16 @@ export function makeOptik(ren, cam, sky, touch) {
       if(h.w<=0.||v.x<0.||v.y<0.||v.x>1.||v.y>1.){gl_FragColor=vec4(Z(c),1.);return;}
       vec3 p=alt(v),e=sg*1.15+.002,d=(p-m)/e;float k=max(abs(d.x),max(abs(d.y),abs(d.z)));if(k>1.)p=m+(p-m)/k;
       float sp=length((v-u)/px),a=mix(.075,.16,clamp(sp*.06,0.,1.));gl_FragColor=vec4(Z(mix(p,c,a)),1.);}`, { t: null, tH: null, tD: null, iP: new THREE.Matrix4(), cW: new THREE.Matrix4(), cY: 2, px: S.clone(), jit: S.clone(), M: new THREE.Matrix4(), neu: 1 });
-  const mOut = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(Object.entries({ t: null, tB: null, tR: null, ap: S.clone(), bl: .5, sc: new THREE.Color(), n: 0, time: 0, hurt: 0, wet: 0, look: 0, sharp: 0 }).map(([k, v]) => [k, { value: v }])),
+  const mOut = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(Object.entries({ t: null, tB: null, tR: null, ap: S.clone(), bl: .5, sc: new THREE.Color(), n: 0, time: 0, hurt: 0, wet: 0, look: 0, sharp: 0, glass:new THREE.Vector4() }).map(([k, v]) => [k, { value: v }])),
     fragmentShader: HEAD + `uniform sampler2D t,tB,tR;uniform vec2 ap;uniform float bl,n,time,hurt,wet,look,sharp;uniform vec3 sc;
+    ${windscreen}
     void main(){vec3 c=texture2D(t,u).rgb;
       if(sharp>0.){vec3 a=texture2D(t,u+vec2(ap.x,0.)).rgb,b=texture2D(t,u-vec2(ap.x,0.)).rgb,d=texture2D(t,u+vec2(0.,ap.y)).rgb,e=texture2D(t,u-vec2(0.,ap.y)).rgb,lo=min(c,min(min(a,b),min(d,e))),hi=max(c,max(max(a,b),max(d,e)));
         float contrast=dot((hi-lo)/(.05+hi),vec3(.25,.55,.2));
         float gain=sharp*mix(1.55,.44,smoothstep(.12,.79,contrast));
         c=clamp(c+(c*4.-a-b-d-e)*gain,lo,hi);}
       vec3 b=texture2D(tB,u).rgb;c+=b*bl;c+=sc*texture2D(tR,u).r;
+      if(glass.x>.008||glass.y>0.)c=windshield(c);
       vec2 q=u-.5;c*=1.-dot(q,q)*mix(.42,.62,n);
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
@@ -228,7 +231,7 @@ export function makeOptik(ren, cam, sky, touch) {
       const ac = ren.autoClear; ren.autoClear = false; for (let i = mips.length - 1; i > 0; i--) { mUp.uniforms.t.value = mips[i].texture; mUp.uniforms.px.value.set(1 / mips[i].width, 1 / mips[i].height); mUp.uniforms.k.value = .72; draw(mUp, mips[i - 1]); } ren.autoClear = ac;
       sp.copy(o.sun).multiplyScalar(500).add(cam.position).project(cam); const front = sp.z < 1 && Math.abs(sp.x) < 1.7 && Math.abs(sp.y) < 1.7, k = front && o.night < .9 ? (1 - o.night) * (1 - o.cloud) * Math.max(0, 1 - Math.max(Math.abs(sp.x), Math.abs(sp.y), .8) * 1.1 + .88) : 0;
       mRay.uniforms.s.value.set(sp.x * .5 + .5, sp.y * .5 + .5); mRay.uniforms.k.value = Math.min(1, k); draw(mRay, rays);
-      const q = mOut.uniforms; q.t.value = fertig; q.sharp.value = .16; q.tB.value = mips[0].texture; q.tR.value = rays.texture; q.ap.value.set(1 / w, 1 / h); q.bl.value = .26 + o.night * .34; q.sc.value.copy(o.color).multiplyScalar(A && !touch ? .29 : .62); q.n.value = o.night; q.time.value = o.t % 10 * 60 | 0; q.hurt.value = o.hurt || 0; q.wet.value = o.wet || 0; q.look.value = o.look || 0; draw(mOut, null);
+      const q = mOut.uniforms; q.glass.value.set(o.glass?.water||0,o.glass?.phase||0,o.t,w/h); q.t.value = fertig; q.sharp.value = .16; q.tB.value = mips[0].texture; q.tR.value = rays.texture; q.ap.value.set(1 / w, 1 / h); q.bl.value = .26 + o.night * .34; q.sc.value.copy(o.color).multiplyScalar(A && !touch ? .29 : .62); q.n.value = o.night; q.time.value = o.t % 10 * 60 | 0; q.hurt.value = o.hurt || 0; q.wet.value = o.wet || 0; q.look.value = o.look || 0; draw(mOut, null);
       ren.shadowMap.autoUpdate = au; ren.shadowMap.needsUpdate = nu;
     }
   };

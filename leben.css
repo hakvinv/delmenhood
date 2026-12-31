@@ -1,0 +1,47 @@
+:is(#alWahl,#lebenDialog) .leben{background:#202932;padding:15px 18px 12px;border-radius:12px;margin:12px 0;color:#f8f6ea;font-size:18px}
+.leben header,.leben>div{display:flex;gap:15px;justify-content:space-between}
+.leben header span,.leben summary,.leben button span{color:#ffce48;font-weight:700}
+.leben>div{margin:12px 0 10px}
+.leben label{flex:1;font-size:16px}
+.leben i{display:block;height:6px;border-radius:8px;margin-top:4px;background:linear-gradient(to right,#73d7b6 var(--stand),#10171d var(--stand))}
+.leben .knapp{background:linear-gradient(to right,#ff9366 var(--stand),#10171d var(--stand))}
+.leben summary{cursor:pointer;font-size:16px;padding:4px 0}
+.leben details>small{display:block;margin:7px 0 10px;color:#cad6da}
+:is(#alWahl,#lebenDialog) .leben button{display:grid;width:100%;margin-top:5px;text-align:left;background:#121b22;color:#f6f5ee;padding:10px 12px;border-radius:7px;font-size:17px;grid-template-columns:1fr auto}
+.leben button small{grid-column:1;color:#c5d0d5;font-size:15px}
+.leben button span{grid-row:1/3;grid-column:2;align-self:center}
+.leben button:disabled span{color:#abb4bc}
+.leben button:enabled:hover{outline:2px solid #ffce48}
+#lebenB{position:absolute;top:14px;left:168px;background:#14191fee;color:#fff;text-align:left;border-radius:10px;padding:10px 14px;min-width:204px;box-shadow:0 3px 12px #0003}
+#lebenB strong{font-size:18px;color:#ffcf48}
+#lebenB small{display:block;font-size:15px;margin-top:2px}
+#lebenB span{display:flex;gap:10px;margin-top:5px}
+#lebenB i{font-style:normal;font-size:13px;border-bottom:3px solid transparent;border-image:linear-gradient(to right,#73d7b6 var(--stand),#ffffff36 var(--stand)) 1}
+#lebenB i.knapp{color:#ff9978}
+#lebenDialog{width:min(440px,93vw);max-height:91dvh;background:#151b22;color:#f8f6ea;margin:auto;padding:20px;border:1px solid #ffffff30;border-radius:17px;overflow:auto}
+#lebenDialog::backdrop{background:#050a1099}
+#lebenDialog h2{display:inline-block;font-size:30px}
+#lebenDialog h2+button{float:right;padding:8px 14px;background:#303b46;color:white;border-radius:7px}
+#lebenDialog .tagAktion{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;margin-top:7px;text-align:left;color:#fff;background:#29343f;border-radius:7px;padding:12px;font-size:18px}
+#lebenDialog .tagAktion small{font-size:15px;text-align:right;color:#c7d4da}
+#lebenDialog .tagAktion:hover{background:#405465}
+#lebenDialog .tagAktion:disabled{opacity:.68}
+@media(max-width:1100px){#lebenB{left:161px;min-width:0;padding:7px 10px}#lebenB span{display:none}}
+@media(max-width:700px){#lebenB{left:128px;top:10px;max-width:38vw}#lebenB strong{font-size:15px}#lebenB small{font-size:13px}}
+#hud:has(#navi:not([hidden])) #lebenB{top:100px}
+#hud:has(#task:not([hidden])) #lebenB span{display:none}
+@media(max-height:520px),(max-width:700px){
+  #hud:has(#navi:not([hidden])) #lebenB,#hud:has(#driveBtns:not([hidden])) #lebenB{
+    top:10px;left:auto;right:110px;min-width:0;padding:7px 10px
+  }
+  #hud:has(#navi:not([hidden])) #lebenB small,#hud:has(#driveBtns:not([hidden])) #lebenB small{display:none}
+}
+@media(max-width:600px){
+  #hud:has(#driveBtns:not([hidden])) #lebenB{top:238px;left:64px;right:auto}
+}
+
+.leben dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:10px 0 2px;font-size:16px}
+.leben dt{color:#a9b8c0}
+.leben dd{margin:0;text-align:right}
+.leben dd.knapp{background:none;color:#ff9978;font-weight:700}
+#lebenDialog .tagAktion strong{white-space:nowrap}

@@ -1,5 +1,10 @@
+import { stadtleben } from './stadtleben.js';
+import { lebenslauf, lagerRein, lagerText, bestand, menge, essbar } from './lebenslauf.js';
+import { einkaufen as reingehen } from './laden.js';
+import { einrichten, SORTIMENT } from './moebelhaus.js';
+import { anprobe } from './umkleide.js';
 import * as THREE from 'three';
-import { zimmer, bild, uhrzeit, zeile, putzweg } from './innen.js';
+import { zimmer, bild, uhrzeit, zeile, putzweg, teil } from './innen.js';
 import * as M from './minispiele.js';
 import { einsteigen, fahrt, bfWelt, bfLokal, steigSeite } from './bahn.js';
 import { mensaSpiel, lernen } from './uni.js';
@@ -72,6 +77,9 @@ function oberflaeche(A) {
 
 export function makeAlltag(X) {
   const { G, me, cars, scene, cam, ren, optik, snd, tip, msg, store, save, look, touch, W, keys, inp } = X, S = store.alltag ||= {}; for (const [k, v] of Object.entries({ tag: 0, energie: 70, laune: 60, punkte: [], schichten: 0, weg: 'rad', best: {}, km: 0 })) S[k] ??= v;
+  const leben=lebenslauf(S,G,save,X.pay);
+  const css=document.createElement('link');
+  css.rel='stylesheet';css.href='leben.css';document.head.append(css);
   const A = { an: false, innen: null, sp: null, ziel: null, foto: null, takt: null, tag: null, heimat: null, G, W, me, scene, cam, look, snd, touch, keys, inp, ren }, ui = A.ui = oberflaeche(A), uhren = [], offen = new Set(), kp = new THREE.Vector3(), kl = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0), WEISS = new THREE.Color(1, 1, 1); let kf = 60, fr = 0, frisch = 1, wack = 0, adr = null, muede = 0, heute = {};
   const verspr = f => new Promise((ok, no) => { const e = () => no(new Schluss()); offen.add(e); f(v => { offen.delete(e); ok(v); }); }), warte = s => verspr(ok => uhren.push({ t: s, ok })), kurz = ms => new Promise(ok => setTimeout(ok, ms));
   const jetzt = () => G.hour % 24, uhr = h => { A.takt = null; G.hour = Math.floor(G.hour / 24) * 24 + h; }, werte = (e, l = 0) => { S.energie = clamp(S.energie + e, 0, 100); S.laune = clamp(S.laune + l, 0, 100); balken(); };
@@ -100,6 +108,7 @@ export function makeAlltag(X) {
 
   // ---------- Orte
   const laden = (n, bei) => W.laeden.list.filter(q => q.n === n).sort((a, b) => hyp(a.x - bei.x, a.z - bei.z) - hyp(b.x - bei.x, b.z - bei.z))[0], vor = (q, d) => { const v = q.v || [0, 1], p = { x: q.x + v[0] * d, z: q.z + v[1] * d, vx: q.x + v[0] * 1.5, vz: q.z + v[1] * 1.5, a: Math.atan2(v[0], v[1]) }; W.push(p, .5); return p; };
+  const EDELKA = laden('EDELKA', { x: 128, z: 761 }) || { n: 'EDELKA' };
   const SCHULE = { x: 128.3, z: 761.6, a: .74 }, MARKT = vor(laden('EDELKA', SCHULE) || SCHULE, 3), BAHNHOF = { x: -20, z: -296, a: 0 }, bm = laden('BÜRGERMEISTER', BAHNHOF), BURGER = bm ? vor(bm, 2) : { ...BAHNHOF }, GRAFT = X.ruhe.B.dock ? { x: X.ruhe.B.dock.x, z: X.ruhe.B.dock.z } : { x: -255, z: 395 }; { const p = { x: -14, z: -270 }; W.push(p, .5); BAHNHOF.x = p.x; BAHNHOF.z = p.z; } const gl = (u, v) => { const p = bfWelt(u, v); return { x: p[0], z: p[1], y: 5.55, a: Math.PI / 2 }; }, GLEIS2 = gl(-26, -20.2), GLEIS3 = gl(-24, -26.2); // Vorplatz, nicht die Weberstraße hinter den Gleisen
   // Unterstand für die Wagen: der echte vom Markt, sonst stellt die Schicht einen auf
   const dach = () => { const w = (W.wagendach || []).filter(a => hyp(a.x - MARKT.x, a.z - MARKT.z) < 32).sort((a, b) => hyp(a.x - MARKT.x, a.z - MARKT.z) - hyp(b.x - MARKT.x, b.z - MARKT.z))[0]; if (w) return w; const nx = Math.sin(MARKT.a), nz = Math.cos(MARKT.a); for (const v of [0, 2, 4, 7, 10]) for (const u of [6, -6, 8, -8, 10.5, -10.5, 13, -13]) { const x = MARKT.x + nx * v + nz * u, z = MARKT.z + nz * v - nx * u, p = { x, z }; W.push(p, 1.7); if (hyp(p.x - x, p.z - z) < .01 && !W.parkautos?.um(x, z, 4.2).length && !W.nearRoad(x, z)) return { x, z, a: MARKT.a, bau: 1 }; } return { x: MARKT.x, z: MARKT.z, a: MARKT.a }; };
@@ -136,24 +145,25 @@ export function makeAlltag(X) {
 
   // ---------- Morgen und Abend im eigenen Zimmer
   const karte = () => A.kt ||= (t => (t.userData.bleibt = 1, t))(bild(640, 640, (g, w) => { g.fillStyle = '#efe9da'; g.fillRect(0, 0, w, w); const s = w / 5200, x0 = -2600, z0 = -2500; g.lineCap = 'round'; W.nodes.forEach((n, i) => { for (const e of W.adj[i]) { if (e.to < i && !e.o) continue; const m = W.nodes[e.to]; g.strokeStyle = e.c <= 1 ? '#c8372d' : e.c === 2 ? '#5a6270' : '#a9a79c'; g.lineWidth = e.c <= 1 ? 3 : e.c === 2 ? 1.3 : .6; g.beginPath(); g.moveTo((n.x - x0) * s, (n.z - z0) * s); g.lineTo((m.x - x0) * s, (m.z - z0) * s); g.stroke(); } }); g.fillStyle = '#14130f'; g.fillRect(0, w - 74, w, 74); g.fillStyle = '#f7c600'; g.textAlign = 'center'; zeile(g, 'DELMENHORST', w / 2, w - 22, 58, w * .9, 700); }));
-  const hausblick = () => { const h = A.heimat; return foto(h.fx, h.fz, 4.3, h.a, { neig: -.16, weit: 1.25 }); }, zuHause = async abend => { const b = await hausblick(), Z = zimmer({ blick: b, uhr: jetzt(), karte: karte(), abend }); Z.blick = b; return Z; };
+  const hausblick = () => { const h = A.heimat; return foto(h.fx, h.fz, 4.3, h.a, { neig: -.16, weit: 1.25 }); }, zuHause = async abend => { const b = await hausblick(), Z = zimmer({ blick: b, uhr: jetzt(), karte: karte(), abend, hat: leben.l.moebel }); Z.blick = b; return Z; };
   const kleid = n => { dress(me.fig, { hair: '#2a1d16', skin: '#e9b994', fem: false, style: 'top', ...OUTFIT[n] }); };
   const zahl = v => { const z = Math.min(v, G.cash); X.pay(-z); heute.aus = (heute.aus || 0) + z; };
-  const H = () => ({ S, heute, werte, zeitBis, warte, wahl, betreten, kleid, notiz: (n, w) => heute.zeilen.push([n, w]), pay: v => v < 0 ? zahl(-v) : X.pay(v), gelernt: n => { S.gelernt = Math.max(S.gelernt || 0, n); heute.hilfe = Math.max(heute.hilfe || 0, Math.min(2, n)); } });
+  const H = () => ({ S, heute, leben, werte, zeitBis, warte, wahl, betreten, kleid, notiz: (n, w) => heute.zeilen.push([n, w]), pay: v => v < 0 ? zahl(-v) : X.pay(v), gelernt: n => { S.gelernt = Math.max(S.gelernt || 0, n); heute.hilfe = Math.max(heute.hilfe || 0, Math.min(2, n)); leben.lerne(n * (leben.l.moebel.tisch ? 13 : 9)); } });
   const phase = (raum, kam, titel) => { ui.auf(titel); betreten(raum, kam); };
   const wahl = L => verspr(ok => ui.knoepfe(L.map((o, i) => ({ k: 'Digit' + (i + 1), ...o, an: () => { snd.click(); ui.knoepfe([]); ok(o); } })), L.length > 4 ? 'zwei' : ''));
   const zeitBis = async (h, s) => { A.takt = { von: G.hour, bis: Math.floor(G.hour / 24) * 24 + h, t: 0, d: s }; await warte(s); };
   async function morgen({ was, um, ort, frei }) {
-    const h = A.heimat, min = Object.fromEntries(Object.keys(TEMPO).map(k => [k, ort ? minuten(h, ort, k) : 0])), wk = frei ? 9 : clamp(Math.floor((um - min.rad / 60 - 55 / 60) * 12) / 12, 5, 9); let Z, snooze = 0, wT = 0; heute = { lohn: 0, m: 0, zeilen: [], hilfe: S.gelernt || 0 }; S.gelernt = 0; uhr(wk); werte(0);
+    const h = A.heimat, min = Object.fromEntries(Object.keys(TEMPO).map(k => [k, ort ? minuten(h, ort, k) : 0])), wk = frei ? 9 : clamp(Math.floor((um - min.rad / 60 - 55 / 60) * 12) / 12, 5, 9); let Z, snooze = 0, wT = 0; heute = { lohn: 0, m: 0, zeilen: [], hilfe: S.gelernt || 0 }; S.gelernt = 0; uhr(wk); werte(0, leben.l.morgenTag === S.tag ? 0 : leben.l.morgen || 0); leben.l.morgenTag = S.tag;
     await schwarz(async () => { X.aussteigen(); Z = await zuHause(false); phase(Z, 'liegt', frei ? 'Samstag' : TAGE[S.tag % 5]); lidS = lidZ = 1; ui.lid(1); }); const wecker = A.wecker = setInterval(() => { if (A.an && !A.halt) for (let i = 0; i < 3; i++) setTimeout(() => A.wecker && snd.ding(), i * 130); }, 900);
     try { for (let auf = 0; !auf;) { lid(snooze ? .55 : .35, 1.4); A.kam = 'wecker'; ui.frage(snooze ? pick(['Neun Minuten waren das nie.', 'Der Wecker hat dich gewarnt.', 'Schon wieder.']) : frei ? 'Samstag. Eigentlich müsstest du gar nichts.' : pick(['Der Wecker meint dich.', 'Draußen ist es schon Alltag.', 'Du hast genau jetzt am besten geschlafen.'])); const o = await wahl([{ t: 'Aufstehen', id: 1, stil: 'gelb' }, { t: 'Noch 9 Minuten', id: 0, aus: snooze > 2 }]); if (o.id) auf = 1; else { snooze++; lid(1, .5); G.hour += .15; werte(3, 1); Z.zeit(G.hour); await warte(.9); } } } finally { clearInterval(wecker); A.wecker = 0; }
     lid(0, .5); Z.decke(true); snd.hush(); A.kam = 'sitzt'; await warte(.9); let Wo; ui.zu(); await schwarz(async () => { Wo = await wohnen(A, H(), { blick: Z.blick, karte: karte(), frei: !!frei, was: frei ? '' : was, um, los: ort && !frei ? um - min.rad / 60 : 0 }); }); A.wohnung = Wo; const w = await Wo.lauf;
-    if (!heute.satt) werte(-8); if (!w.angezogen) kleid('schlaf'); ui.auf('An der Tür'); Wo.W.nah(true); Wo.W.ich.visible = false; A.kam = 'tuer'; await warte(.3); if (ort) { ui.frage('Wie kommst du hin?'); const o = await wahl(['rad', 'fuss', 'auto'].map(k => ({ t: WIE[k], s: `${min[k]} min · an ${uhrzeit(G.hour + min[k] / 60)}`, id: k, stil: k === S.weg ? 'gelb' : '' }))); A.wie = o.id; } else A.wie = 'fuss'; ui.knoepfe([]); snd.door(true); await warte(.55); await vorDieTuer(A.wie); ui.zu(); snd.door(false);
+    if (!heute.satt) { leben.essen(-8); werte(-8); } if (!w.angezogen) kleid('schlaf'); ui.auf('An der Tür'); Wo.W.nah(true); Wo.W.ich.visible = false; A.kam = 'tuer'; await warte(.3); if (ort) { ui.frage(A.tag==='eigen'?'Wie bist du heute unterwegs?':'Wie kommst du hin?'); const o = await wahl(['rad', 'fuss', 'auto'].map(k => ({ t: WIE[k], s: A.tag==='eigen'?'':`${min[k]} min · an ${uhrzeit(G.hour + min[k] / 60)}`, id: k, stil: k === S.weg ? 'gelb' : '' }))); A.wie = o.id; } else A.wie = 'fuss'; ui.knoepfe([]); snd.door(true); await warte(.55); await vorDieTuer(A.wie); ui.zu(); snd.door(false);
   }
   const vorDieTuer = wie => schwarz(async () => { const h = A.heimat; hinaus(); me.x = h.x; me.z = h.z; me.yaw = look.yaw = h.a; me.v = me.y = me.vy = 0; me.lift = 0; look.pitch = .2; me.fig.visible = true; for (let i = 0; i < 6; i++) W.stream(h.x, h.z, 420); fahrzeug(wie); });
   async function abend() {
     let Wo; await schwarz(async () => { X.aussteigen(); const b = await hausblick(); Wo = await wohnen(A, H(), { blick: b, karte: karte(), abend: true }); }); A.wohnung = Wo; werte(4, 6); ui.sag(pick(['Schuhe aus. Endlich.', 'Es riecht nach Zuhause und Wäsche.', 'Die Tür ist zu. Der Tag kann nicht mehr rein.']), 3); await Wo.lauf; ui.auf('Gute Nacht'); Wo.W.nah(true); Wo.W.ich.visible = false; A.kam = 'bett'; await warte(.5);
     ui.knoepfe([]); ui.frage(''); const h = jetzt(), schlaf = clamp((h < 12 ? 0 : 24 - h) + 6.8 - (h < 12 ? h : 0), 1, 10); heute.schlaf = schlaf; lid(1, 1.6); await warte(1.9); S.naechste = clamp(28 + schlaf * 8.2, 20, 100);
+    leben.nacht(heute);
   }
   let lidZ = 0, lidS = 0, lidV = 1; const lid = (z, t) => { lidZ = z; lidV = 1 / t; };
 
@@ -173,6 +183,11 @@ export function makeAlltag(X) {
     await schwarz(async () => { hinaus(); me.x = MARKT.x; me.z = MARKT.z; me.yaw = look.yaw = MARKT.a; me.fig.visible = true; for (let i = 0; i < 6; i++) W.stream(me.x, me.z, 420); }); const w = await M.wagen(A, { ort: MARKT, dach: dach() }); werte(-8, w.punkte > 9 ? 5 : 0); const std = 3.5 - spaet / 60, l = Math.max(0, std * LOHN); heute.lohn += l; heute.trink = (heute.trink || 0) + k.trink + (w.euro || 0); S.schichten++; heute.zeilen.push([kasse ? 'EDELKA, Kasse' : 'EDELKA, Regale', k.punkte + ' P.'], ['Einkaufswagen', w.punkte + ' P.']); X.pay(l + k.trink + (w.euro || 0)); uhr(18); fahrzeug(A.wie); msg('Feierabend', `${komma(std, 1)} Stunden, ${euro(l)}`, 3.5);
   }
   const notiz = (n, w) => heute.zeilen.push([n, w]), draussen = o => { hinaus(); me.fig.visible = true; me.x = o.x; me.z = o.z; me.y = o.y || 0; me.vy = me.v = 0; me.yaw = look.yaw = o.a || 0; look.pitch = .2; for (let i = 0; i < 6; i++) W.stream(me.x, me.z, 420); };
+  const beutel = teil(q => { q.box(0, -.34, 0, .3, .32, .15, '#c9a273', { r: .012 }); q.box(0, -.2, .077, .2, .1, .004, '#12418c', { r: 0 }); q.ball(-.07, -.01, 0, .05, '#c42c26'); q.box(.06, -.05, .01, .07, .13, .05, '#f4f6f7'); q.stab([-.06, -.02, -.05], [0, .1, 0], .006, '#8a6440'); q.stab([.06, -.02, -.05], [0, .1, 0], .006, '#8a6440'); }), tuete = () => { const an = leben.l.tasche.length > 0 && !me.car; if (an && !beutel.parent) me.fig.userData.E[0].add(beutel), beutel.position.set(0, -.3, 0); beutel.visible = an; };
+  // Einkaufen: rein in den Laden, raus mit einer Tüte. Die Sachen sind erst zu Hause im Kühlschrank
+  const FAKTOR = { OLDI: .9, LIEDL: .9, PFENNY: .88, BRUTTO: .9, Feinkost: 1.35, 'Tante Emma': 1.15, 'Obst &': 1.1 }, faktor = n => Object.entries(FAKTOR).find(([k]) => n.startsWith(k))?.[1] || 1;
+  async function markt_(q, arbeit = false) { let L; const farben = q.c?.map(c => '#' + c); await schwarz(async () => { L = await reingehen(A, H(), { name: q.n, farben, faktor: faktor(q.n), arbeit }); }); A.laden = L; const e = await L.lauf; A.laden = null; if (e.gekauft.length) { leben.l.tasche.push(...e.gekauft); notiz('Einkauf', '−' + euro(e.summe)); G.hour += .15; tuete(); } return e; }
+  const moebel = async q => { let p; await schwarz(async () => { p = einrichten(A, H(), { name: q.n, art: q.k, karte: karte() }); }); return p; }, MOEBEL = W.laeden.list.filter(q => q.k === 'furniture').sort((a, b) => hyp(a.x - BAHNHOF.x, a.z - BAHNHOF.z) - hyp(b.x - BAHNHOF.x, b.z - BAHNHOF.z))[0];
   // Zug von Gleis 2 nach Bremen: warten, einsteigen, Fahrkarte suchen
   async function zugHin() {
     const zug = X.zug2(), platz = await einsteigen(A, { zug }); werte(platz === 2 ? 4 : 0, platz === 2 ? 5 : platz ? 0 : -4); let f; await schwarz(async () => { f = fahrt(A, { zug, platz: platz === 2, hin: true, schwarz }); await kurz(260); }); const k = await f; if (k.ok) werte(0, 4); else { zahl(7); werte(0, -6); } notiz('Fahrkarte', k.ok ? 'gefunden' : '7 € nachgereicht'); return k;
@@ -186,7 +201,7 @@ export function makeAlltag(X) {
   async function hinfahrt({ spaet = 0 } = {}) { if (spaet > 1) { heute.spaet = spaet; tip('Dein Zug ist weg. Der nächste behauptet, gleich zu kommen.', 4); } await zugHin(); ui.schwarz(true); await kurz(380); uhr(9.92 + Math.min(1, spaet / 60)); }
   async function campusAn() { let f; await schwarz(async () => { hinaus(); f = ankommen(A, { tram: CA.tram, steig: CA.steigAn, wert: 'Universität/Zentralbereich', sag: '„Nächster Halt: Universität/Zentralbereich. Bitte alle aussteigen, die noch schreiben müssen.“' }); await kurz(260); }); await f; await schwarz(async () => draussen(O.an)); G.hour += .06; msg('Uni Bremen', 'Vorlesung um 10:15 in der Keksdose.', 3.6); }
   async function vorlesen({ spaet = 0 } = {}) { let b, p; if (spaet > 1) heute.spaet = (heute.spaet || 0) + spaet; await schwarz(async () => { if (jetzt() < 10.25) uhr(10.25); b = await foto(15070, -6403.5, 9.4, -2.05, { neig: -.1, weit: 1.2 }); p = M.vorlesung(A, { blick: b }); }); if (spaet > 1) ui.sag('Die Tür quietscht. 180 Leute wissen jetzt, wie du aussiehst.', 3.6); A.takt = { von: G.hour, bis: G.hour + 1.5, t: 0, d: 90 }; const v = await p; pflaster(v.punkte); notiz('Vorlesung Mikro', v.punkte + ' P.'); werte(-9, v.punkte > 9 ? 7 : -1); await schwarz(async () => draussen(O.keks)); b.dispose(); if (jetzt() < 11.75) uhr(11.75); }
-  async function mensa() { let b, p; await schwarz(async () => { b = await foto(14833, -6428.5, 9.6, -.35, { neig: -.16, weit: 1.25 }); p = mensaSpiel(A, { blick: b }); }); const m = await p; zahl(m.preis); werte(4 + m.satt * 22, m.punkte * .7 - 2); notiz('Mensa', Math.round(m.satt * 100) + ' % satt'); await schwarz(async () => draussen(O.mensa)); b.dispose(); uhr(Math.max(jetzt(), 12.9)); }
+  async function mensa() { let b, p; await schwarz(async () => { b = await foto(14833, -6428.5, 9.6, -.35, { neig: -.16, weit: 1.25 }); p = mensaSpiel(A, { blick: b }); }); const m = await p; zahl(m.preis); leben.essen(Math.round(m.satt*50)); werte(4 + m.satt * 22, m.punkte * .7 - 2); notiz('Mensa', Math.round(m.satt * 100) + ' % satt'); await schwarz(async () => draussen(O.mensa)); b.dispose(); uhr(Math.max(jetzt(), 12.9)); }
   async function nachmittag() {
     ui.auf('Nach dem Essen'); document.body.classList.add('al-spielt'); ui.frage('Das Seminar um eins fällt aus. Und jetzt?'); const o = await wahl([{ t: 'In die Bibliothek', s: 'Karteikarten', id: 'bib', stil: 'gelb' }, { t: 'Zum Fallturm', s: 'Versuch fallen lassen', id: 'turm' }, { t: 'Auf die Wiese', s: 'Energie', id: 'wiese' }]); document.body.classList.remove('al-spielt'); ui.zu();
     if (o.id === 'bib') { await weg({ t: 'Lernen', n: 'Bibliothek', ort: O.bib, r: 3.5 }); await bib(); }
@@ -194,18 +209,18 @@ export function makeAlltag(X) {
     else { await weg({ t: 'Hinlegen', n: 'Wiese am Mensasee', ort: O.wiese, r: 7 }); ui.auf('Auf der Wiese'); await zeitBis(15.1, 2.4); werte(14, 9); ui.treffer('Zwei Stunden Wolken. Eine davon verstanden.', true); await warte(1.2); ui.zu(); }
     if (jetzt() < 15.1) uhr(15.1);
   }
-  async function bib() { let b, p; await schwarz(async () => { b = await foto(14987.6, -6431.5, 11.5, -.4636, { neig: -.16, weit: 1.25 }); p = lernen(A, { blick: b }); }); A.takt = null; const l = await p; S.gelernt = l.gelernt > 5 ? 3 : l.gelernt > 2 ? 2 : 1; pflaster(l.punkte); notiz('Bibliothek, ' + l.fach, `${l.gelernt} von 7`); werte(-7, l.punkte > 9 ? 6 : 0); await schwarz(async () => draussen(O.bib)); b.dispose(); }
+  async function bib() { let b, p; await schwarz(async () => { b = await foto(14987.6, -6431.5, 11.5, -.4636, { neig: -.16, weit: 1.25 }); p = lernen(A, { blick: b }); }); A.takt = null; const l = await p; S.gelernt = l.gelernt > 5 ? 3 : l.gelernt > 2 ? 2 : 1; pflaster(l.punkte); leben.lerne(l.gelernt * 8); notiz('Bibliothek, ' + l.fach, `${l.gelernt} von 7, ${leben.l.wissen} % gelernt`); werte(-7, l.punkte > 9 ? 6 : 0); await schwarz(async () => draussen(O.bib)); b.dispose(); }
   async function campusAb() { me.fig.visible = true; await abfahren(A, { tram: CA.tram, steig: CA.steigAb, wert: 'Richtung Hauptbahnhof', blick: [14921.4, 7.3, -6452.6], schwarz }); ui.schwarz(true); await kurz(380); uhr(Math.max(jetzt() + .3, 15.7)); }
   async function rueckfahrt() { await zugRueck(); uhr(Math.max(16.2, Math.min(16.7, jetzt() + .25))); msg('Delmenhorst', 'Um 17 Uhr beginnt deine Schicht am Grill.', 3); }
   async function grill({ spaet = 0 } = {}) { let b, p; await schwarz(async () => { if (jetzt() < 17) uhr(17); b = await foto(BURGER.vx, BURGER.vz, 2, BURGER.a, { neig: -.02 }); p = M.burgerschicht(A, { blick: b, name: 'BÜRGERMEISTER' }); }); A.takt = { von: G.hour, bis: G.hour + 3.4, t: 0, d: 95 }; const k = await p; b.dispose(); const std = 3.5 - spaet / 60, l = Math.max(0, std * LOHN); heute.lohn += l; heute.trink = (heute.trink || 0) + k.trink; S.schichten++; heute.zeilen.push(['BÜRGERMEISTER', k.punkte + ' P.']); X.pay(l + k.trink); werte(-13, k.punkte > 9 ? 7 : -2); uhr(20.6); await schwarz(async () => { hinaus(); me.x = BURGER.x; me.z = BURGER.z; me.yaw = look.yaw = BURGER.a; me.fig.visible = true; for (let i = 0; i < 6; i++) W.stream(me.x, me.z, 420); }); fahrzeug(A.wie); msg('Feierabend', `${komma(std, 1)} Stunden, ${euro(l)}`, 3.5); }
-  async function brot() { zahl(3); werte(15, 6); snd.gulp(); heute.zeilen.push(['Franzbrötchen', '3 €']); msg('Franzbrötchen', 'Eins für jetzt, eins für gleich. Beide jetzt.', 3); }
+  async function brot() { leben.essen(28); zahl(3); werte(15, 6); snd.gulp(); heute.zeilen.push(['Franzbrötchen', '3 €']); msg('Franzbrötchen', 'Eins für jetzt, eins für gleich. Beide jetzt.', 3); }
   // ---------- Freizeit: Orte, die es gibt, mit je einem Spiel
   const bei = (n, x, z) => { const q = laden(n, { x, z }); if (q && hyp(q.x - x, q.z - z) < 120) return vor(q, 2); const k = W.nodes[W.nearest(x, z)], p = { x: k.x, z: k.z, a: Math.atan2(x - k.x, z - k.z) }; W.push(p, .5); return p; };
-  const FREI = { bowling: { n: 'Bowling', s: 'Jute-Kugel, 8 €', p: 8, ort: () => bei('Da Delmo II', 20.8, -608.6), f: () => bowling(A) }, darts: { n: 'Darts', s: 'Kneipe Noch Eins', p: 3, ort: () => bei('Noch Eins', -27, 163), f: () => darts(A) }, elfer: { n: 'Elfmeterschießen', s: 'im Stadion', p: 0, r: 14, ort: () => bei('', TOR.x - 6, TOR.z), f: () => elfmeter(A) }, bombe: { n: 'Arschbombe', s: 'Graftige Therme, 5 €', p: 5, ort: () => bei('', -592, 470), f: () => arschbombe(A) }, graft: { n: 'In die Graft', s: 'Rudern, Angeln, Bank', p: 0, r: 7, ort: () => GRAFT, f: null } };
+  const FREI = { bowling: { n: 'Bowling', s: 'Jute-Kugel, 8 €', p: 8, ort: () => bei('Da Delmo II', 20.8, -608.6), f: () => bowling(A) }, darts: { n: 'Darts', s: 'Kneipe Noch Eins', p: 3, ort: () => bei('Noch Eins', -27, 163), f: () => darts(A) }, elfer: { n: 'Elfmeterschießen', s: 'im Stadion', p: 0, r: 14, ort: () => bei('', TOR.x - 6, TOR.z), f: () => elfmeter(A) }, bombe: { n: 'Arschbombe', s: 'Graftige Therme, 5 €', p: 5, ort: () => bei('', -592, 470), f: () => arschbombe(A) }, graft: { n: 'In die Graft', s: 'Rudern, Angeln, Bank', p: 0, r: 7, ort: () => GRAFT, f: null }, markt: { n: 'Einkaufen', s: 'EDELKA, der Kühlschrank ruft', p: 0, r: 4, ort: () => MARKT, m: 1 }, ...(MOEBEL ? { moebel: { n: 'Möbel kaufen', s: MOEBEL.n + ', für dein Zimmer', p: 0, r: 4, ort: () => vor(MOEBEL, 2), mo: 1 } } : {}) };
   async function ausflug({ max = 3, kopf = 'Und jetzt?' } = {}) {
     const da = new Set(); for (let i = 0; i < max; i++) {
-      ui.auf('Freizeit'); document.body.classList.add('al-spielt'); ui.frage(i ? jetzt() > 19 ? 'Es wird dunkel. Noch was?' : 'Noch was?' : kopf); const o = await wahl([...Object.entries(FREI).filter(([k]) => !da.has(k)).map(([k, q]) => ({ t: q.n, s: q.s, id: k })), { t: 'Nach Hause', stil: 'gelb breit', k: 'Enter' }]); document.body.classList.remove('al-spielt'); ui.zu(); if (!o.id) return; const q = FREI[o.id], ort = q.ort(); da.add(o.id); if (!me.car && A.wie !== 'fuss') fahrzeug(A.wie); await weg({ t: q.n, n: q.s.split(',')[0], ort, r: q.r || 6 });
-      if (!q.f) { await graft(); continue; } zahl(q.p); const e = await spielen(q.f); werte(-6, 5 + e.punkte * .8); heute.zeilen.push([q.n, e.punkte + ' P.']); G.hour += .8; await schwarz(async () => { if (A.innen) hinaus(); me.fig.visible = true; me.x = ort.x; me.z = ort.z; me.y = 0; me.yaw = look.yaw = ort.a || 0; for (let k = 0; k < 6; k++) W.stream(me.x, me.z, 420); fahrzeug(A.wie); });
+      ui.auf('Freizeit'); document.body.classList.add('al-spielt'); ui.frage(i ? jetzt() > 19 ? 'Es wird dunkel. Noch was?' : 'Noch was?' : kopf); const o = await wahl([...Object.entries(FREI).filter(([k,q]) => !da.has(k) && q.p<=G.cash).map(([k, q]) => ({ t: q.n, s: q.s, id: k })), { t: 'Nach Hause', stil: 'gelb breit', k: 'Enter' }]); document.body.classList.remove('al-spielt'); ui.zu(); if (!o.id) return; const q = FREI[o.id], ort = q.ort(); da.add(o.id); if (!me.car && A.wie !== 'fuss') fahrzeug(A.wie); await weg({ t: q.n, n: q.s.split(',')[0], ort, r: q.r || 6 });
+      if (q.m || q.mo) { q.m ? await markt_(EDELKA) : await moebel(MOEBEL); await schwarz(async () => { draussen(ort); fahrzeug(A.wie); }); continue; } if (!q.f) { await graft(); continue; } zahl(q.p); const e = await spielen(q.f); werte(-6, 5 + e.punkte * .8); heute.zeilen.push([q.n, e.punkte + ' P.']); G.hour += .8; await schwarz(async () => { if (A.innen) hinaus(); me.fig.visible = true; me.x = ort.x; me.z = ort.z; me.y = 0; me.yaw = look.yaw = ort.a || 0; for (let k = 0; k < 6; k++) W.stream(me.x, me.z, 420); fahrzeug(A.wie); });
     }
   }
   // Nach der Schicht: direkt heim oder noch auf eine Runde
@@ -222,8 +237,62 @@ export function makeAlltag(X) {
     else { const p = bei('', 6560, 330); await weg({ t: 'An den See', n: 'Sodenmattsee', ort: p, r: 8 }); ui.auf('Am Sodenmattsee'); await zeitBis(jetzt() + 1.2, 2.6); werte(15, 10); ui.treffer('Drei Enten gezählt. Eine davon zweimal.', true); await warte(1.2); ui.zu(); notiz('Sodenmattsee', 'Ruhe'); }
   }
 
+  // Prüfung am fünften Tag: dieselbe Klausur wie in der Schule, Hilfe gibt es nur für das, was du gelernt hast
+  async function pruefung() {
+    const l = leben.l, fach = Object.keys(M.FRAGEN)[(S.tag / 5 | 0) % 5]; let b, kl; await schwarz(async () => { b = await foto(121, 755.5, 5.6, .74, { neig: -.12, weit: 1.2 }); kl = M.klausur(A, { fach, hilfe: l.wissen > 66 ? 2 : l.wissen > 33 ? 1 : 0, blick: b }); }); ui.sag(l.wissen > 66 ? 'Du hast gelernt. Das merkt man daran, dass du ruhig atmest.' : l.wissen > 33 ? 'Die Hälfte weißt du. Leider kommt die andere Hälfte dran.' : 'Du liest die erste Frage. Dann die Uhr. Dann wieder die Frage.', 3.6); const k = await kl, p = Math.min(15, Math.round(k.punkte * .75 + l.wissen * .0375)); b.dispose(); l.geprueft = S.tag; l.wissen = Math.round(l.wissen * .3); pflaster(p); notiz('Prüfung ' + fach, p + ' P.'); if (p >= 5) { l.bestanden = (l.bestanden || 0) + 1; werte(-8, 12); if (l.bestanden % 4 === 0) { X.pay(150); notiz('Bücherstipendium', '+150,00 €'); } } else werte(-8, -14); G.hour += 1.5; await schwarz(async () => { draussen(SCHULE); fahrzeug(A.wie); }); msg(p >= 5 ? 'Bestanden' : 'Durchgefallen', p >= 5 ? `${p} Punkte. ${l.bestanden % 4 ? `Noch ${4 - l.bestanden % 4} bis zum Bücherstipendium.` : '150 € Bücherstipendium.'}` : `${p} Punkte. In fünf Tagen noch mal.`, 4); }
+
   // ---------- Die Tage
+  // Jeder Zeitblock hat einen eigenen Speicherpunkt wie ein Abschnitt des Uni-Tags.
+  async function zeitblock(){
+    if(heute.heim || jetzt()>=22)return;
+    const gemacht=heute.plan??=[];
+    const opt=[];
+    function angebot(id,t,s,preis=0){
+      if(!gemacht.includes(id)&&G.cash>=preis)opt.push({id,t,s});
+    }
+    if(jetzt()<15)angebot('arbeit','Spätschicht','EDELKA · 14.30 bis 18 Uhr');
+    if(leben.pruefungIn()===0&&leben.l.geprueft!==S.tag&&jetzt()<16)angebot('pruefung','Prüfung schreiben','Max-Planck · '+leben.l.wissen+' % gelernt');
+    angebot('markt','Einkaufen','EDELKA · Küche: '+lagerText(S),1);
+    angebot('brot','Zum Bäcker','Franzbrötchen · 3 €',3);
+    angebot('treffen','Freizeit','Sport, Darts oder Graft');
+    if(essbar(S).length)angebot('pause','Brotzeit','aus dem Rucksack');
+    opt.push({id:'heim',t:'Nach Hause',s:'Feierabend ab 18 Uhr',stil:'gelb'});
+    ui.auf('Mein Tag · '+G.cash.toFixed(2).replace('.',',')+' €');
+    document.body.classList.add('al-spielt');
+    ui.frage(leben.status());
+    const {id}=await wahl(opt);
+    document.body.classList.remove('al-spielt');ui.zu();
+    if(id==='heim'){heute.heim=true;return}
+    if(id==='pause'){
+      leben.snack(H());G.hour+=.25;snd.gulp();
+    }else if(id==='treffen'){
+      await ausflug({max:1,kopf:'Worauf hast du Lust?'});
+      leben.essen(-9);
+    }else{
+      const arbeit=id==='arbeit',ort=id==='brot'?baecker():id==='pruefung'?SCHULE:MARKT;
+      if(!me.car && A.wie!=='fuss')fahrzeug(A.wie);
+      const ankunft=await weg({t:opt.find(o=>o.id===id).t,n:id==='brot'?ort.n:id==='pruefung'?'Max-Planck-Gymnasium':'EDELKA',ort,um:arbeit?14.5:undefined});
+      if(arbeit){
+        await schicht(ankunft);leben.essen(-28);
+      }else if(id==='markt'){
+        await markt_(EDELKA);await schwarz(async()=>{draussen(ort);fahrzeug(A.wie)});
+      }else if(id==='pruefung'){
+        await pruefung();
+      }else if(G.cash>=3){await brot();G.hour+=.25}
+    }
+    gemacht.push(id);
+  }
   const TAG = {
+    eigen:{n:'Mein Tag',t:'Du planst selbst. Geld verdienen, einkaufen, rausgehen oder zu Hause bleiben.',
+      rad:[1,2,3,4,5],s:[()=>morgen({frei:1,ort:MARKT}),zeitblock,zeitblock,zeitblock,zeitblock,
+        async()=>{
+          if(hyp(me.x-A.heimat.x,me.z-A.heimat.z)>5){
+            if(!me.car&&A.wie!=='fuss')fahrzeug(A.wie);
+            await weg({t:'Heimweg',n:'Zuhause',ort:A.heimat});
+          }
+          if(jetzt()<18){uhr(18);notiz('Freie Zeit','Bis 18 Uhr entspannt');werte(6,4)}
+        },abend]},
+
     schule: { n: 'Schule und EDELKA', t: 'Aufstehen, Max-Planck, Klausur, Regale einräumen, nach Hause.', wo: () => MARKT, s: [() => morgen({ was: 'Schule', um: 8, ort: SCHULE }), async () => A.an_ = await weg({ t: 'Zur Schule', n: 'Max-Planck-Gymnasium', ort: SCHULE, um: 8, r: 6 }), () => schule(A.an_ || {}), async () => A.an_ = await weg({ t: 'Zur Schicht', n: 'EDELKA', ort: MARKT, um: 14.5 }), () => schicht(A.an_ || {}), heimweg, abend] },
     uni: { n: 'Uni und Burger', t: 'Gleis 2, Linie 6, Vorlesung, Mensa, Bibliothek auf dem echten Campus, Spätschicht am Grill.', karte: i => i > 2 && i < 11 ? 'uni' : 'delmenhorst', rad: [1, 12], s: [() => morgen({ was: 'Zug', um: 9.5, ort: BAHNHOF }), async () => A.an_ = await weg({ t: 'Zum Zug', n: 'Gleis 2', ort: GLEIS2, um: 9.5, r: 9 }), () => hinfahrt(A.an_ || {}),
       campusAn, async () => A.an_ = await weg({ t: 'Zur Vorlesung', n: 'Keksdose', ort: O.keks, um: 10.25, r: 3.5 }), () => vorlesen(A.an_ || {}), () => weg({ t: 'Mittagessen', n: 'Mensa', ort: O.mensa, r: 3.5 }), mensa, nachmittag, () => weg({ t: 'Zur Haltestelle', n: 'Linie 6', ort: O.ab, r: 5 }), campusAb,
@@ -252,9 +321,10 @@ export function makeAlltag(X) {
   const P = el('section', '', document.body); P.id = 'alWahl'; P.hidden = true; const zuP = () => { P.hidden = true; if (A.warMenue) $('#start').hidden = false; else X.weiter(); };
   function waehlen() {
     P.hidden = false; P.textContent = ''; const D = el('div', '', P); el('h2', '', D, 'Alltag'); el('p', '', D, S.tag ? `Tag ${S.tag + 1}. Notenschnitt ${S.punkte.length ? komma(S.punkte.reduce((a, b) => a + b, 0) / S.punkte.length, 1) + ' Punkte' : 'noch offen'}, ${S.schichten} Schichten, ${komma(S.km, 1)} km.` : 'Ein ganzer Tag in Delmenhorst, in echten Wegen. Keine Polizei, keine Waffen.');
+    leben.panel(D);
     const H = el('div', 'al-heim', D); el('h3', '', H, 'Wo wohnst du?'); const h = heimSpeicher(); if (h && !A.neuHeim) { const r = el('div', 'al-reihe', H); el('span', '', r, 'Dein Zuhause ist auf diesem Gerät gespeichert.'); knopf(r, 'Ändern', '', () => { A.neuHeim = 1; waehlen(); }); }
     else { const i = el('input', '', H); i.placeholder = 'Straße und Hausnummer'; i.setAttribute('aria-label', 'Straße und Hausnummer'); i.autocomplete = 'off'; i.spellcheck = false; const L = el('div', 'al-treff', H); el('small', '', H, 'Bleibt nur auf diesem Gerät. Ohne Adresse bekommst du eine zufällige Wohnung in der Nähe der Schule.'); verzeichnis().catch(() => { L.textContent = 'Adressen konnten nicht geladen werden.'; }); const zeig = async () => { await verzeichnis(); L.textContent = ''; const o = suche(i.value); for (const q of o) knopf(L, q.t, '', () => { if (q.nur) { i.value = q.nur + ' '; i.focus(); zeig(); return; } const w = wohne(q.x, q.z, q.s); if (!w) { L.textContent = 'Da finde ich keine Straße in der Nähe.'; return; } X.heimSetzen({ n: 'Zuhause', x: +w.x.toFixed(1), z: +w.z.toFixed(1), a: +w.a.toFixed(2), fx: +w.fx.toFixed(1), fz: +w.fz.toFixed(1), sx: +w.sx.toFixed(2), sz: +w.sz.toFixed(2) }); A.neuHeim = 0; waehlen(); }); if (!o.length && i.value.trim().length > 2) el('span', '', L, 'Nichts gefunden. Schreib die Straße aus.'); }; i.oninput = zeig; }
-    const B = el('div', 'al-tage', D); if (S.stand && TAG[S.stand.id]) { const s = S.stand; const b = knopf(B, 'Weiterspielen', 'gelb', () => starte(s.id, s.i), `${TAG[s.id].n}, ${uhrzeit(s.h)} Uhr`); b.classList.add('ganz'); } for (const id in TAG) knopf(B, TAG[id].n, S.stand ? '' : id === 'schule' ? 'gelb' : '', () => starte(id, 0), TAG[id].t); const z = el('div', 'al-reihe unten', D); knopf(z, 'Zurück', '', zuP);
+    const B = el('div', 'al-tage', D); if (S.stand && TAG[S.stand.id]) { const s = S.stand; const b = knopf(B, 'Weiterspielen', 'gelb', () => starte(s.id, s.i), `${TAG[s.id].n}, ${uhrzeit(s.h)} Uhr`); b.classList.add('ganz'); } for (const id in TAG) knopf(B, TAG[id].n, S.stand ? '' : id === 'eigen' ? 'gelb' : '', () => starte(id, 0), TAG[id].t); const z = el('div', 'al-reihe unten', D); knopf(z, 'Zurück', '', zuP);
   }
   const starte = async (id, i) => { P.hidden = true; if (karteVon(id, i) !== KARTE.id) { if (!i) S.stand = { v: 2, id, i: 0, h: 6, heute: {} }; sichern(); reisen(karteVon(id, i), 'bahn', { alltag: 1 }); return; } snd.start(); if (!heimat()) { S.wg = await zufall(); } A.warMenue = 0; X.loslegen(); if (i && S.stand) { const s = S.stand; uhr(s.h); if (s.p && ((s.p.k || 'delmenhorst') === KARTE.id || TAG[id].auto)) { me.x = s.p.x; me.z = s.p.z; me.y = s.p.y || 0; } else { const o = KARTE.id === 'uni' ? O.an : GLEIS3; me.x = o.x; me.z = o.z; me.y = o.y || 0; } me.vy = 0; me.fig.visible = true; for (let k = 0; k < 6; k++) W.stream(me.x, me.z, 420); G.fresh = 60; } lauf(id, i); };
   const oeffnen = menue => { A.warMenue = menue; if (menue) $('#start').hidden = true; waehlen(); };
@@ -262,7 +332,7 @@ export function makeAlltag(X) {
   // ---------- Pause im Raum
   const halt = () => { if (A.halt || !A.an || ui.enter) return; A.halt = true; snd.pause(true); ui.karte((e, zu) => { const c = el('div', 'al-zettel', e); el('h2', '', c, 'Pause'); el('p', '', c, 'Der Tag wartet.'); const r = el('div', 'al-reihe', c); knopf(r, 'Weiter', 'gelb', () => { A.halt = false; snd.pause(false); zu(); }); knopf(r, 'Alltag beenden', '', () => { snd.pause(false); zu(); raus(); }); }); }; ui.pauseKnopf.addEventListener('click', halt);
   addEventListener('keydown', e => { if (!P.hidden) { if (e.code === 'Escape') { e.stopPropagation(); zuP(); } else if (e.target.tagName !== 'INPUT') e.stopPropagation(); return; } if (!A.an || ui.W.hidden || e.target.tagName === 'INPUT') return; const karteAuf = ui.enter; if (karteAuf) { if (['Enter', 'Space', 'KeyE'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) karteAuf(); } return; } const t = ui.tasten.get(e.code) || (['KeyE', 'Enter'].includes(e.code) ? ui.tasten.get('Space') : null); if (t) { e.preventDefault(); e.stopPropagation(); if (e.repeat) return; t.h ? t.h(true) : t.f(); } else if (A.innen && ['Escape', 'KeyP'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); halt(); } }, true);
-  addEventListener('keyup', e => { const t = ui.tasten.get(e.code) || (['KeyE', 'Enter'].includes(e.code) ? ui.tasten.get('Space') : null); if (A.an && t?.h) t.h(false); }, true); { let x0 = null, y0 = 0; const STR = new THREE.Raycaster(), ZEI = new THREE.Vector2(); addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; }, true); addEventListener('pointerup', e => { if (x0 !== null && A.sp?.wisch && !A.sp.aus) A.sp.wisch(e.clientX - x0); if (x0 !== null && Math.hypot(e.clientX - x0, e.clientY - y0) < 14 && e.target.id === 'view' && A.an && !A.halt && !ui.enter) { const t = A.sp && !A.sp.aus ? A.sp.tipp : A.tipp; if (t) { STR.setFromCamera(ZEI.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); t(STR, e); } } x0 = null; }, true); }
+  addEventListener('keyup', e => { const t = ui.tasten.get(e.code) || (['KeyE', 'Enter'].includes(e.code) ? ui.tasten.get('Space') : null); if (A.an && t?.h) t.h(false); }, true); { let x0 = null, y0 = 0; const STR = new THREE.Raycaster(), ZEI = new THREE.Vector2(); addEventListener('pointerdown', e => { x0 = e.target.id === 'view' ? e.clientX : null; y0 = e.clientY; }, true); addEventListener('pointerup', e => { if (x0 !== null && A.sp?.wisch && !A.sp.aus) A.sp.wisch(e.clientX - x0); if (x0 !== null && Math.hypot(e.clientX - x0, e.clientY - y0) < 14 && e.target.id === 'view' && A.an && !A.halt && !ui.enter) { const t = A.sp && !A.sp.aus ? A.sp.tipp : A.tipp; if (t) { STR.setFromCamera(ZEI.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); t(STR, e); } } x0 = null; }, true); }
   document.addEventListener('visibilitychange', () => { if (document.hidden && A.innen) halt(); });
 
   // ---------- Schleife
@@ -274,7 +344,46 @@ export function makeAlltag(X) {
     fr++; ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = frisch > 0 || !touch || fr % 3 === 0; if (frisch) frisch--; optik.render(I.S, () => ren.render(I.S, cam), { sun: HOCH, night: 0, cloud: 1, color: WEISS, t: G.t, hurt: 0, wet: 0, look: 0, spiegel: 0, h: 0 }); ren.shadowMap.autoUpdate = true;
   }
   const rueber = grenze(X, { an: () => A.an || !!ein?.an, schwarz: () => ui.schwarz(true) });
+  async function heimabend(){
+    if(A.an || S.stand || X.job() || G.heat)return;
+    const h=heimat();
+    if(!h || hyp(me.x-h.x,me.z-h.z)>=10)return;
+    A.an=true;A.tag=null;A.heimat=h;
+    heute={lohn:0,m:0,zeilen:[],hilfe:S.gelernt||0};
+    document.body.classList.add('alltag');
+    G.ruhe=true;
+    try{
+      await abend();
+      S.tag++;S.energie=S.naechste;
+      G.hour=(Math.floor(G.hour/24)+(jetzt()>=6.8?1:0))*24+6.8;
+      await schwarz(async()=>draussen(h));
+      sichern();
+      msg('Tag '+(S.tag+1),'Heute · '+leben.wish()[1],4);
+    }catch(e){if(!(e instanceof Schluss))console.error(e)}
+    finally{if(A.an)raus()}
+  }
+  const freiLeben=KARTE.id==='delmenhorst'?stadtleben(X,S,leben,{
+    active:()=>!A.an && !A.foto,
+    home:heimat,find:zufall,enter:heimabend,plan:()=>oeffnen(false),
+    grill:BURGER,markt:MARKT,park:GRAFT,moebel:MOEBEL&&vor(MOEBEL,2),
+    work:p=>einzeln(p,async()=>{
+      const markt=p===MARKT;
+      let blick;
+      try{
+        if(!markt)blick=await foto(p.vx,p.vz,2,p.a,{neig:-.02});
+        if(markt){const e=await markt_(EDELKA,true);if(!e.schicht)return}
+        const r=await spielen(()=>markt?einraeumen(A,{}):M.burgerschicht(A,{blick,name:'BÜRGERMEISTER'}));
+        S.schichten++;leben.essen(-12);werte(-6,3);
+        X.pay((markt?5:8)+(r.trink||0));
+      }finally{blick?.dispose()}
+    })
+  }):null;
+  // In der Graft gefangen, zu Hause gebraten
+  X.ruhe.fisch = () => { leben.l.tasche.push({ w: 'fang', tage: 2 }); tuete(); return true; };
+  let tuT = 0;
   function step(dt) { // in der Stadt, nach der normalen Welt
+    if ((tuT -= dt) < 0) { tuT = .3; tuete(); }
+    freiLeben?.(dt);
     rueber(); ein?.step(dt); if (!A.an) return; if (!A.halt) tick(dt); G.heat = 0; const z = A.ziel; if (!z) return; const d = hyp(me.x - z.lx, me.z - z.lz); if (d < 12) { z.m += d; if (!me.car) werte(-d * .0022); else if (me.car.type === 'rad') werte(-d * .0011); } z.lx = me.x; z.lz = me.z; text(); if (z.ruhe) return; if (CA) return campusWeg(z); if (z.ort.y && (me.car || me.y < z.ort.y - 1 || bfLokal(me.x, me.z)[1] > -14)) return halle(); if (hyp(z.ort.x - me.x, z.ort.z - me.z) < z.r + (me.car ? 4 : 0) && (z.durch || Math.abs(me.car?.f || 0) < 9)) z.ok('da');
   }
   // Freies Spiel: dieselben Spiele direkt an der Tür, ohne Tagesablauf
@@ -282,11 +391,20 @@ export function makeAlltag(X) {
   const grillen = async o => { let b, p; await schwarz(async () => { b = await foto(o.vx, o.vz, 2, o.a, { neig: -.02 }); p = M.burgerschicht(A, { blick: b, name: 'BÜRGERMEISTER' }); }); const k = await p; b.dispose(); X.pay(8 + k.trink); }, raeumen = async () => { const k = await spielen(() => einraeumen(A, {})); X.pay(5 + (k.trink || 0)); };
   const imLaden = (n, x, z) => { const q = laden(n, { x, z }); return q ? vor(q, 2) : null; };
   const TUER = HU ? (() => { const b = imLaden('BÜRGERMEISTER', 7477, -362), L = [{ t: 'Regale einräumen', o: HU.ort.rehwe, f: raeumen }, { t: 'Ins Hallenbad, 5 €', o: HU.ort.bad, r: 5, p: 5, f: () => spielen(() => arschbombe(A)) }]; if (b) L.push({ t: 'Schicht am Grill', o: b, f: () => grillen(b) }); L.push({ t: 'Fischbrötchen, 4 €', o: HU.ort.fisch, r: 2.4, p: 4, f: fisch }, { t: 'Mit der Bahn zur Uni', o: { x: 7519, z: 144.5 }, r: 7, uni: 1 }); return L; })() : CA ? [['In die Mensa', O.mensa, mensa], ['In den Hörsaal', O.keks, () => vorlesen()], ['Lernen', O.bib, bib], ['Fallturm', O.turm, () => spielen(() => fallturm(A))], ['Zum Zug', O.ab, null], ['Zum Zug', O.an, null]].map(([t, o, f]) => ({ t, o, f })) : null; let tuer = TUER;
-  const vorOrt = () => { if (me.car || G.state !== 'play') return null; if (ein) { const n = ein.nah(); if (n) return n; if (ein.an) return null; if (ein.beiOma()) return ['Einkaufszettel annehmen', async () => { const e = await ein.start(); if (e.geld) X.pay(e.geld); }]; } tuer ||= [...Object.values(FREI).filter(q => q.f).map(q => ({ t: q.n, o: q.ort(), p: q.p, f: () => spielen(q.f) })), { t: 'Regale einräumen', o: MARKT, f: raeumen }, { t: 'Schicht am Grill', o: BURGER, f: () => grillen(BURGER) }, { t: 'Zur Uni', o: GLEIS2, r: 7, uni: 1 }]; const q = tuer.find(q => hyp(q.o.x - me.x, q.o.z - me.z) < (q.r || 3.2) && Math.abs(me.y - (q.o.y || 0)) < 1.6); if (!q || q.uni && X.zug2()?.wait > 0) return null; return [q.t, () => { snd.click(); if (q.f) einzeln(q.o, q.f, q.p); else { save(); reisen(q.uni ? 'uni' : 'delmenhorst', 'bahn'); } }]; };
+  const vorOrt = () => { if (me.car || G.state !== 'play') return null; if (ein) { const n = ein.nah(); if (n) return n; if (ein.an) return null; if (ein.beiOma()) return ['Einkaufszettel annehmen', async () => { const e = await ein.start(); if (e.geld) X.pay(e.geld); }]; } if (!G.heat && !X.job() && (me.y < 2 || W.laeden.ebenen)) { const q = W.laeden.near(me.x, me.z, 3.3), hier = { x: me.x, z: me.z, y: me.y, a: me.yaw + Math.PI }; if (q?.k === 'supermarket') return ['Reingehen', () => { snd.click(); einzeln(hier, async () => { const e = await markt_(q, true); if (e.schicht) await raeumen(); }); }, q]; if (q && SORTIMENT[q.k] && hyp(q.x - me.x, q.z - me.z) < 2.4) return [q.k === 'florist' ? 'Reingehen' : 'Möbel gucken', () => { snd.click(); einzeln(hier, () => moebel(q)); }, q]; if (q?.k === 'clothes' && hyp(q.x - me.x, q.z - me.z) < 2.2) return ['Anprobieren', () => { snd.click(); einzeln(hier, async () => { let p; await schwarz(async () => { p = anprobe(A, H(), { name: q.n, farben: q.c?.map(c => '#' + c), nr: q.i || 0 }); }); await p; }); }, q]; } tuer ||= [...Object.values(FREI).filter(q => q.f).map(q => ({ t: q.n, o: q.ort(), p: q.p, f: () => spielen(q.f) })), { t: 'Schicht am Grill', o: BURGER, f: () => grillen(BURGER) }, { t: 'Zur Uni', o: GLEIS2, r: 7, uni: 1 }]; const q = tuer.find(q => hyp(q.o.x - me.x, q.o.z - me.z) < (q.r || 3.2) && Math.abs(me.y - (q.o.y || 0)) < 1.6); if (!q || q.uni && X.zug2()?.wait > 0) return null; return [q.t, () => { snd.click(); if (q.f) einzeln(q.o, q.f, q.p); else { save(); reisen(q.uni ? 'uni' : 'delmenhorst', 'bahn'); } }]; };
   { const sn = X.story.nearBy; X.story.nearBy = () => A.an ? ein?.nah() || null : sn() || vorOrt(); } // im Alltag keine Geschäfte
+  if(freiLeben){
+    const bisher=X.story.nearBy;
+    X.story.nearBy=()=>{
+      const q=bisher();
+      if(q || A.an || me.car || G.state!=='play' || G.heat || X.job() || S.stand)return q;
+      const h=heimat();
+      return h && hyp(me.x-h.x,me.z-h.z)<5 ? ['Wohnung betreten',heimabend] : null;
+    };
+  }
   // Startknopf und Pausenmenü
   { const l = $('.launch'); if (l) { const b = el('button', '', l, 'Alltag'); b.id = 'alltagB'; b.onclick = () => oeffnen(true); } const r = $('#pause .row'); if (r) { const b = el('button', '', r, 'Alltag starten'); b.id = 'alltagP'; b.onclick = () => { if (A.an) { X.pauseZu(); raus(); X.weiter(); } else { X.pauseZu(); oeffnen(false); } }; const o = new MutationObserver(() => { b.textContent = A.an ? 'Alltag beenden' : 'Alltag starten'; }); o.observe($('#pause'), { attributes: true, attributeFilter: ['hidden'] }); } }
   if (reise?.wie === 'bahn' && !reise.weiter?.alltag) setTimeout(() => { const b = $('#play'), alt = b.onclick, o = CA ? O.an : GLEIS3; b.textContent = 'Aussteigen'; b.onclick = () => { alt(); me.x = o.x; me.z = o.z; me.y = o.y || 0; me.yaw = look.yaw = o.a || 0; G.fresh = 60; for (let k = 0; k < 6; k++) W.stream(me.x, me.z, 420); }; }, 0);
   if (reise?.weiter?.alltag && S.stand && TAG[S.stand.id]) setTimeout(() => { const b = $('#play'), s = S.stand; b.textContent = s.i ? 'Aussteigen' : 'Aufstehen'; b.onclick = () => { $('#start').hidden = true; starte(s.id, s.i); }; for (const e of document.querySelectorAll('.launch button')) if (e !== b) e.hidden = true; $('.karten.start')?.remove(); if (reise.wie === 'auto') { b.textContent = 'Weiterfahren'; if (document.hidden) document.body.classList.remove('rueber'); else { b.click(); ausblenden(); } } }, 0);
-  return { FREI, ausflug, A, S, H, TAG, ein, fisch, karteVon, lauf, raus, oeffnen, waehlen, heimat, wohne, zufall, step, camera, nachBild, bild: innenBild, orte: { SCHULE, MARKT, BAHNHOF, BURGER, GRAFT, GLEIS2, GLEIS3 }, dach, foto, betreten, get an() { return A.an; }, get innen() { return A.innen; }, get steht() { return !!(A.an && (A.foto || A.innen || A.sp?.steht && !A.sp.aus || A.sp?.aus || ui.enter)); }, zeit: () => !A.an ? null : A.takt || A.foto || A.sp ? 0 : TAKT / 80, get still() { return A.an; } };
+  return { leben, FREI, ausflug, A, S, H, TAG, ein, fisch, karteVon, lauf, raus, oeffnen, waehlen, heimat, wohne, zufall, step, camera, nachBild, bild: innenBild, orte: { SCHULE, MARKT, BAHNHOF, BURGER, GRAFT, GLEIS2, GLEIS3 }, dach, foto, betreten, get an() { return A.an; }, get innen() { return A.innen; }, get steht() { return !!(A.an && (A.foto || A.innen || A.sp?.steht && !A.sp.aus || A.sp?.aus || ui.enter)); }, zeit: () => !A.an ? null : A.takt || A.foto || A.sp ? 0 : TAKT / 80, get still() { return A.an; } };
 }

@@ -195,7 +195,9 @@ export function bridges(W,scene,roads,spans,ground) {
     g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
     g.computeVertexNormals();
     const flags=new Float32Array(pos.length/3),roadUV=new Float32Array(pos.length);
-    flags.set(kind);roadUV.set(uv);
+    flags.fill(9);
+    for(let i=0;i<kind.length;i++)if(kind[i])flags[i]=kind[i];
+    roadUV.set(uv);
     g.setAttribute('aG',new THREE.BufferAttribute(flags,1));
     g.setAttribute('roadUV',new THREE.BufferAttribute(roadUV,3));
     add(g,mat,true);

@@ -1,4 +1,7 @@
 // Goldene-Ente-Ausgabe: Wetter, Fahrräder, Enten, Passanten, Kleiderkiste, Hubschrauber, Erfolge, Feuerwerk.
+import { roofShader } from './wetterdach.js';
+import { stadtKauf } from './lebenslauf.js';
+import { glassStep } from './scheibe.js';
 import * as THREE from 'three';
 import { makeFigure, animFigure, dress, ride } from './models.js';
 import { clamp, wrap, glowTex } from './world.js';
@@ -18,13 +21,13 @@ export function makeExtra(X) {
   // ---------- Wetter
   const N = 1100, rp = new Float32Array(N * 6), re = new Float32Array(N * 2); for (let i = 0; i < N; i++) { const a = [R(), R(), R()]; for (const j of [0, 1]) { rp.set(a, i * 6 + j * 3); re[i * 2 + j] = j; } }
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('e', new THREE.BufferAttribute(re, 1));
-  const rm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Vector3() }, t: { value: 0 }, k: { value: 0 }, col: { value: new THREE.Color(0xbfd0dc) } }, vertexShader: 'attribute float e;uniform vec3 c;uniform float t,k;varying float a;void main(){vec3 s=vec3(34.,18.,34.),p=position*s;p.y-=t*(17.+position.x*6.);p.x+=t*1.5;p=mod(p-c,s)-s*.5+c;p.y+=e*.55;p.x-=e*.05;a=step(position.z,k)*(.25+.35*e);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'uniform vec3 col;varying float a;void main(){if(a<.01)discard;gl_FragColor=vec4(col,a);}' });
+  const rm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Vector3() }, t: { value: 0 }, k: { value: 0 }, col: { value: new THREE.Color(0xbfd0dc) } }, vertexShader: 'attribute float e;uniform vec3 c;uniform float t,k;varying float a;void main(){vec3 s=vec3(34.,18.,34.),p=position*s;p.y-=t*(17.+position.x*6.);p.x+=t*1.5;p=mod(p-c,s)-s*.5+c;p.y+=e*.55;p.x-=e*.05;a=(1.-shelter(p))*step(position.z,k)*(.25+.35*e);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'uniform vec3 col;varying float a;void main(){if(a<.01)discard;gl_FragColor=vec4(col,a);}' });
   const rain = new THREE.LineSegments(rg, rm); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   const WX = { klar: ['Klar', 0, 0, 0], wolkig: ['Wolkig', 0, .1, .55], regen: ['Regen', .7, .35, .8], gewitter: ['Gewitter', 1, .5, 1], nebel: ['Nebel', 0, 1, .7], schnee: ['Schnee', 0, .4, .75] };
   const setW = w => { E.w = w; E.wT = rr(110, 200); }; const nextW = () => { const o = Object.keys(WX), i = (o.indexOf(E.w) + 1) % o.length; setW(o[i]); return WX[o[i]][0]; };
   // Schneeflocken: Punkte in einem mitwandernden Quader
   const SN = touch ? 1500 : 3600, sp = new Float32Array(SN * 3); for (let i = 0; i < sp.length; i++) sp[i] = R(); const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Vector3() }, t: { value: 0 }, k: { value: 0 }, h: { value: 800 }, col: { value: new THREE.Color(0xf2f6fb) } }, vertexShader: 'uniform vec3 c;uniform float t,k,h;varying float a;void main(){vec3 s=vec3(30.,15.,30.),p=position*s;p.y-=t*(.9+position.x*.9);p.x+=sin(t*.7+position.z*40.)*.55+t*.35;p.z+=cos(t*.55+position.x*37.)*.5;p=mod(p-c,s)-s*.5+c;vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(h*(.018+.022*position.y)/-v.z,1.,14.);a=step(fract(position.z*7.),k)*smoothstep(15.,9.,-v.z)*smoothstep(.25,.9,-v.z);}', fragmentShader: 'uniform vec3 col;varying float a;void main(){float d=length(gl_PointCoord-.5);float o=a*smoothstep(.5,.15,d);if(o<.02)discard;gl_FragColor=vec4(col,o*.85);}' });
+  const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Vector3() }, t: { value: 0 }, k: { value: 0 }, h: { value: 800 }, col: { value: new THREE.Color(0xf2f6fb) } }, vertexShader: 'uniform vec3 c;uniform float t,k,h;varying float a;void main(){vec3 s=vec3(30.,15.,30.),p=position*s;p.y-=t*(.9+position.x*.9);p.x+=sin(t*.7+position.z*40.)*.55+t*.35;p.z+=cos(t*.55+position.x*37.)*.5;p=mod(p-c,s)-s*.5+c;vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(h*(.018+.022*position.y)/-v.z,1.,14.);a=(1.-shelter(p))*step(fract(position.z*7.),k)*smoothstep(15.,9.,-v.z)*smoothstep(.25,.9,-v.z);}', fragmentShader: 'uniform vec3 col;varying float a;void main(){float d=length(gl_PointCoord-.5);float o=a*smoothstep(.5,.15,d);if(o<.02)discard;gl_FragColor=vec4(col,o*.85);}' });
   const flocken = new THREE.Points(sg, sm); flocken.frustumCulled = false; flocken.visible = false; scene.add(flocken); E.snow = 0; E.flake = 0; const monat = new Date().getMonth(), winter = monat === 11 || monat < 2, ZUFALL = ['klar', 'klar', 'wolkig', 'wolkig', ...(winter ? ['schnee', 'schnee', 'regen', 'nebel'] : ['regen', 'gewitter', 'nebel'])]; if (winter && R() < .4) { E.w = 'schnee'; E.snow = .8; E.grey = .6; }
   const g1 = new THREE.Color(), ease = (a, b, k) => a + (b - a) * k;
   function light(night) { // nach dem Tageslicht aufgerufen
@@ -32,9 +35,26 @@ export function makeExtra(X) {
     if (E.snow > .02) { hemi.groundColor.lerp(g1.setRGB(.78, .84, .95).multiplyScalar(1 - night * .55), E.snow * .55); hemi.intensity *= 1 + E.snow * (.05 + night * .25); }
     W.wet.value = E.wet; W.time.value = G.t % 2000; W.wetCol.value.copy(u.b.value).lerp(u.a.value, .3);
   }
+  E.glass={water:0,phase:0};
+  E.cover=0;
+  for(const obj of [rain,flocken]){
+    obj.userData.grounded=true;
+    const m=obj.material;
+    Object.assign(m.uniforms,W.roof.uniforms);
+    m.vertexShader=roofShader+m.vertexShader;
+  }
   function weather(dt) {
+    const floor=W.height(me.x,me.z);
+    const roof=W.levels.ceiling(me.x,me.z);
+    const inside=!me.deck && roof>floor+1.6 && Number.isFinite(roof);
+    E.cover+=((inside?1:0)-E.cover)*(1-Math.exp(-dt*12));
+    const car=me.car && me.car.type!=='rad'?me.car:null;
+    glassStep(E.glass,dt,car?E.rain:0,E.cover,car?speed(car):0);
+    if(E.rain>.01 || E.wet>.01 || E.flake>.01 || E.snow>.01)W.roof.update(cam.position.x,cam.position.z);
+    snd.underpass(car?E.cover:0);
+
     if ((E.wT -= dt) <= 0) setW(pick(ZUFALL)); const w = WX[E.w], k = Math.min(1, dt * .25); E.rain = ease(E.rain, w[1], k); E.fog = ease(E.fog, w[2], k); E.grey = ease(E.grey, w[3], k); E.wet = clamp(E.wet + (E.rain > .15 ? dt * .07 : -dt * .012), 0, 1);
-    rain.visible = E.rain > .03; if (rain.visible) { rm.uniforms.c.value.copy(cam.position); rm.uniforms.t.value = G.t % 1000; rm.uniforms.k.value = E.rain * (G.q ? 1 : .55); } E.flake = ease(E.flake, E.w === 'schnee' ? 1 : 0, k); E.snow = clamp(E.snow + (E.w === 'schnee' ? dt * .022 : -dt * (E.rain > .1 ? .03 : .0035)), 0, 1); W.snow.value = E.snow; flocken.visible = E.flake > .03; if (flocken.visible) { sm.uniforms.c.value.copy(cam.position); sm.uniforms.t.value = G.t % 3000; sm.uniforms.k.value = E.flake; sm.uniforms.h.value = ren.domElement.height; const q = .35 + .65 * (1 - X.night()); sm.uniforms.col.value.setRGB(q * .95, q * .97, q); } snd.rain(E.rain * (me.car && me.car.type !== 'rad' ? .55 : 1)); E.flash = Math.max(0, E.flash - dt * 3.2);
+    rain.visible = E.rain > .03; if (rain.visible) { rm.uniforms.c.value.copy(cam.position).y+=floor; rm.uniforms.t.value = G.t % 1000; rm.uniforms.k.value = E.rain * (G.q ? 1 : .55); } E.flake = ease(E.flake, E.w === 'schnee' ? 1 : 0, k); E.snow = clamp(E.snow + (E.w === 'schnee' ? dt * .022 : -dt * (E.rain > .1 ? .03 : .0035)), 0, 1); W.snow.value = E.snow; flocken.visible = E.flake > .03; if (flocken.visible) { sm.uniforms.c.value.copy(cam.position).y+=floor; sm.uniforms.t.value = G.t % 3000; sm.uniforms.k.value = E.flake; sm.uniforms.h.value = ren.domElement.height; const q = .35 + .65 * (1 - X.night()); sm.uniforms.col.value.setRGB(q * .95, q * .97, q); } snd.rain(E.rain * (1-.84*E.cover) * (me.car && me.car.type !== 'rad' ? .55 : 1)); E.flash = Math.max(0, E.flash - dt * 3.2);
     if (E.w === 'gewitter' && E.rain > .5 && (E.fT -= dt) <= 0) { E.fT = rr(7, 18); E.flash = 1; const d = rr(.4, 2.6); snd.thunder(d); win('donner'); }
   }
 
@@ -74,7 +94,9 @@ export function makeExtra(X) {
   // Einkaufen in den Satire-Läden: ein Spruch, ein kleiner Preis, manchmal eine neue Frisur
   const FRISUR = ['top', 'short', 'long', 'bun', 'bald'], kauf = q => { const w = W.laeden.ware(q), [t, p, hp, was] = w, n = `${q.n}: ${t}`; if (p > G.cash) return tip(`${q.n}: Kostet ${p} €. Dein Portemonnaie lacht kurz auf.`, 4); if (E.kT > G.t) return tip(`${q.n}: „Sie schon wieder?“`, 2); E.kT = G.t + 1.2;
     if (p) pay(-p); G.hp = Math.min(100, G.hp + (hp || 0)); snd.blip(); if (was === 'haar') { store.haar = pick(FRISUR.filter(f => f !== store.haar)); wear(store.fit || 0); } if (was === 'kleid') wear(((store.fit || 0) + 1 + (R() * (FITS.length - 1) | 0)) % FITS.length); const mc = cars.find(c => c.keep && c.type === 'sport' && hyp(c.x - me.x, c.z - me.z) < 40); if (was === 'reparatur' && mc && mc.hp < 90 && G.cash >= 80) { pay(-80); mc.hp = 100; } if (was === 'tank' && mc) mc.hp = Math.min(100, mc.hp + 20);
-    tip(n + (p > 0 ? ` (${p} €)` : ''), 5.5); const v = store.laeden ||= []; if (!v.includes(q.i)) { v.push(q.i); save(); } add('laden', 1); if (v.length >= 10) win('bummel'); if (v.length >= 50) win('shopping'); };
+    const zuHause=stadtKauf(store,q.k,p);
+    if(zuHause)save();
+    tip(n + (p > 0 ? ` (${p} €)` : '')+zuHause, 5.5); const v = store.laeden ||= []; if (!v.includes(q.i)) { v.push(q.i); save(); } add('laden', 1); if (v.length >= 10) win('bummel'); if (v.length >= 50) win('shopping'); };
   const nearBy = () => { const rq = X.ruhe?.()?.nearBy() || X.leben?.()?.nearBy(); if (rq) return rq; if (me.car || G.state !== 'play') return null; if (hyp(kp.x - me.x, kp.z - me.z) < 2.6) return ['Laden', shop]; const bh = W.bahnhof, lift = bh.lift(me); if (lift) return [me.y > 3.9 ? 'Runterfahren' : 'Aufzug', lift]; if (bh.automat(me.x, me.z, me.y)) return ['Fahrkarte', () => { snd.blip(); tip(pick(['Automat: „Bitte wählen Sie Ihr Ziel.“ Alle Ziele sind Bremen.', 'Der Automat nimmt nur Münzen, die er kennt. Er kennt keine.', 'Du ziehst eine Karte nach Hude. Wieso Hude?', 'Automat: „Vorgang abgebrochen.“ Du hattest noch gar nicht angefangen.', 'Eine Fahrkarte für den Kurzstreckentarif. Sie gilt bis zur Treppe.']), 4); }]; if (bh.steig(me.x, me.z, me.y) && me.v < 1 && X.ruhe?.()) return ['Zug nehmen', () => X.ruhe().TUN.zug()]; const lq = (me.y < 2 || W.laeden.ebenen) && W.laeden.near(me.x, me.z); if (lq) return [W.laeden.tat(lq), () => kauf(lq), lq]; const d = E.ducks.find(d => hyp(d.x - me.x, d.z - me.z) < 2.4); if (d) return ['Ente', () => { snd.quack(1); tip(pick(['Ente: „Quak.“', 'Ente: „Quak quak. Kein Brot dabei? Typisch.“', 'Ente: „Der Twist war gestern hier. Quak.“', 'Ente: „Ich war vor dem Wasserturm da.“']), 3); add('ente'); if (st.ente >= 5) win('ente'); }]; const p = peds.find(p => !(p.down > 0) && !(p.run > 0) && !(p.talk > 0) && hyp(p.x - me.x, p.z - me.z) < 2); return p ? ['Reden', () => chat(p)] : null; };
   function step(dt) {
     weather(dt); ducks(dt); heli(dt); fire(dt); pose(dt);
